@@ -1,0 +1,11 @@
+{
+  "name": "metabolis",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Medical biochemistry in 3D, with live rooms and games. A static site: nothing to build.",
+  "scripts": {
+    "start": "node tools/serve.mjs 8080",
+    "check": "node tools/index.mjs && node tools/files.mjs && node tools/validate.mjs"
+  }
+}

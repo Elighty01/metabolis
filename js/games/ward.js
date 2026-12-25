@@ -1,0 +1,33 @@
+// Ward Round: a team solves patients with a shared purse of test credits.
+//   g = { ph: 'work' | 'end', c case number, order: [case ids], r: [tests done], cr credits, dx chosen answer, sc team score, ok solved }   P = { v: my vote, c: case number }
+import { h, icon, rng, shuffle, chem, fill } from '../lib/dom.js';
+import { cases, molecules, molNames } from '../lib/content.js';
+import { sfx } from '../lib/sfx.js';
+import { Stage, webgl } from '../three/engine.js';
+import { results, num, face } from './ui.js';
+
+const CR = 6;
+export const options = async () => [{ k: 'n', label: 'Patients', all: [['1', '1'], ['3', '3'], ['5', '5']], v: '3' }];
+export function mount(host, room, o, api) {
+  const el = h('div.game.ward'), st = h('div.gstage'), body = h('div.wrap.narrow'); el.append(st, body); host.append(el); let dead = false, C = null, stage, act, ended = false, seen = 0, shown = -1; const N = +o.n || 3, g = () => room.state.g || {}, cur = () => C.find((c) => c.id === g().order?.[g().c]), team = () => room.players().filter((p) => !p.bot);
+  const start = (c, base) => ({ ph: 'work', c, r: [], cr: CR, dx: null, ...base }), votes = () => { const G = g(), V = {}; team().forEach((p) => { if (p.P?.c === G.c && Number.isInteger(p.P.v)) (V[p.P.v] ??= []).push(p); }); return V; };
+  const order = (i) => { const G = g(), c = cur(), t = c?.tests[i]; if (!room.isHost || G.ph !== 'work' || !t || G.r.includes(i) || t[1] > G.cr) return; room.setState({ g: { ...G, r: [...G.r, i], cr: G.cr - t[1] } }); };
+  const decide = () => { const G = g(), V = votes(), best = Object.entries(V).sort((a, b) => b[1].length - a[1].length)[0]; if (!room.isHost || G.ph !== 'work' || !best) return; const dx = +best[0], ok = dxs()[dx]?.i === 0; room.setState({ g: { ...G, ph: 'end', dx, sc: (G.sc || 0) + (ok ? 50 + G.cr * 10 : 0), ok: (G.ok || 0) + (ok ? 1 : 0) } }); };
+  const dxs = () => shuffle(cur().dx.map((t, i) => ({ t, i })), rng((o.seed || 1) + g().c * 97)), vote = (i) => { sfx.tap(); room.setP({ c: g().c, v: i }); const n = team().length; if (room.isHost && n === 1) return; if (room.isHost && Object.values(votes()).flat().length >= n) setTimeout(decide, 500); };
+  function draw() {
+    if (dead || !C) return; const G = g(); if (!G.ph) { if (room.isHost) room.setState({ g: start(0, { order: shuffle(C.map((c) => c.id), rng(o.seed || Date.now())).slice(0, N), sc: 0, ok: 0 }) }); return; } if (G.ph === 'over') return finish(G); const c = cur(); if (!c) return;
+    if (shown !== G.c) { shown = G.c; seen = 0; act?.seen?.(); stage?.clearLabels(); stage?.view({ r: 4.7, at: [0, 4.75, 0], dir: [.1, .06, 1] }); host.scrollTo({ top: 0 }); } if (G.r.length > seen) { const t = c.tests[G.r[G.r.length - 1]]; seen = G.r.length; t[3] ? sfx.coin() : sfx.tick(); if (t[3]) act?.focusOn?.(c.organs.join(',')); }
+    const V = votes(), D = dxs(), me = team().find((p) => p.me), mine = me?.P?.c === G.c ? me.P.v : null, over = G.ph === 'end', right = D.findIndex((d) => d.i === 0), solo = team().length === 1;
+    fill(body, h('div.row.rhead', h('b', `Patient ${G.c + 1} of ${G.order.length}`), h('span.grow'), over ? null : h('div.purse', { role: 'img', 'aria-label': `${G.cr} credits left` }, Array.from({ length: CR }, (_, i) => h('i' + (i < G.cr ? '.on' : ''))), h('span', `${G.cr} left`))), h('h1', c.title), h('p.sum', c.who), h('p', { html: chem(c.story) }),
+      G.r.length ? h('div.tests', G.r.map((i) => h('div' + (c.tests[i][3] ? '.key' : ''), h('b', c.tests[i][0]), h('span', { html: chem(c.tests[i][2]) })))) : null,
+      over ? null : [h('h2', 'Order a test'), h('div.seg', c.tests.map((t, i) => (G.r.includes(i) ? null : h('button', { type: 'button', disabled: t[1] > G.cr, onclick: () => { room.isHost ? order(i) : room.send('test', i); sfx.tap(); } }, `${t[0]} `, h('small', t[1])))))],
+      h('h2', over ? (G.dx === right ? 'Right diagnosis' : 'Not this time') : solo ? 'Your diagnosis' : 'Vote on the diagnosis'), h('div.opts', D.map((d, i) => h('button.opt' + (over ? (i === right ? '.right' : i === G.dx ? '.wrong' : '') : i === mine ? '.sel' : ''), { type: 'button', disabled: over, onclick: () => { vote(i); draw(); } }, h('span.m', over && i === right ? icon('check', 16) : over && i === G.dx ? icon('close', 16) : null), h('span.grow', d.t), (V[i] || []).length && !solo ? h('span.vs', V[i].map((p) => face(p, 26))) : null))),
+      over ? [h('div.verdict' + (G.dx === right ? '.good' : '.poor'), { style: { 'margin-top': '14px' } }, h('h4', G.dx === right ? `${50 + G.cr * 10} points, ${G.cr} credits unspent` : `It was ${low(c.dx[0])}`), h('p', { html: chem(c.why) }), h('p', h('b', 'What to do: '), h('span', { html: chem(c.act) })), h('p', h('a', { href: '#mol-' + c.mol, target: room.kind === 'solo' ? '' : '_blank' }, `Look at the molecule: ${low(molNames[c.mol] || c.mol)}`))), room.isHost ? h('button.btn.go.big.full', { type: 'button', style: { 'margin-top': '14px' }, onclick: () => (G.c + 1 >= G.order.length ? room.setState({ g: { ...G, ph: 'over' } }) : room.setState({ g: start(G.c + 1, { order: G.order, sc: G.sc, ok: G.ok }) })) }, G.c + 1 >= G.order.length ? 'See the result' : 'Next patient', icon('next', 20)) : h('p.muted', { style: { 'margin-top': '12px' } }, 'The next patient is on the way.')]
+        : room.isHost ? h('button.btn.go.big.full', { type: 'button', style: { 'margin-top': '14px' }, disabled: !Object.keys(V).length, onclick: decide }, solo ? 'Make the diagnosis' : 'Decide by majority') : h('p.muted', { style: { 'margin-top': '12px' } }, 'The answer with most votes counts.'));
+    if (over && draw.end !== G.c) { draw.end = G.c; G.dx === right ? sfx.win() : sfx.bad(); act?.focusOn?.(c.organs.join(',')); }
+  }
+  const low = (n) => (/^[A-Z][a-z]/.test(n) ? n[0].toLowerCase() + n.slice(1) : n);
+  function finish(G) { if (ended) return; ended = true; const T = team(), n = G.order.length; results(el, room, api, { id: 'ward', team: true, title: G.ok === n ? 'Every patient solved' : `${G.ok} of ${n} solved`, sub: `${num(G.sc, 0, 9999)} points. ${G.ok === n ? 'Fewer tests would score even higher.' : 'Read the lesson behind the ones you missed.'}`, rows: T.map((p) => ({ n: p.n, a: p.a, me: p.me, score: '' })), score: num(G.sc, 0, 9999), win: G.ok * 2 > n }); }
+  const offs = [room.onState(draw), room.onPeers(draw), room.on('test', (i) => order(num(i, 0, 20)))]; (async () => { [C] = await Promise.all([cases(), molecules()]); if (dead) return; if (webgl()) { stage = new Stage(st); act = await stage.show('body'); if (dead) return; if (act) { act.start = () => {}; stage.clearLabels(); } } else st.remove(); draw(); })();
+  return { destroy() { dead = true; offs.forEach((f) => f()); stage?.release(); el.remove(); } };
+}

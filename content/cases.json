@@ -1,0 +1,830 @@
+[
+ {
+  "id": "otc",
+  "title": "The baby who will not wake",
+  "who": "Boy, 3 days old",
+  "story": "Born well at 3.4 kg. Stopped feeding yesterday, now limp and breathing fast. No fever.",
+  "organs": [
+   "liver",
+   "brain"
+  ],
+  "mol": "nh4",
+  "tests": [
+   [
+    "Ammonia",
+    1,
+    "900 micromol/L (normal under 100)",
+    1
+   ],
+   [
+    "Blood glucose",
+    1,
+    "4.1 mmol/L (normal)"
+   ],
+   [
+    "Blood gas",
+    1,
+    "pH 7.49, PCO2 26. Respiratory alkalosis"
+   ],
+   [
+    "Urine orotic acid",
+    2,
+    "Very high",
+    1
+   ],
+   [
+    "Blood culture",
+    2,
+    "No growth"
+   ],
+   [
+    "Lactate",
+    1,
+    "1.4 mmol/L (normal)"
+   ],
+   [
+    "Head ultrasound",
+    3,
+    "Mild brain swelling"
+   ]
+  ],
+  "dx": [
+   "Ornithine transcarbamylase deficiency",
+   "Carbamoyl phosphate synthetase I deficiency",
+   "Neonatal sepsis",
+   "Maple syrup urine disease",
+   "Von Gierke disease"
+  ],
+  "why": "High ammonia with high orotic acid: carbamoyl phosphate cannot join ornithine, leaks to the cytosol and becomes orotic acid. In CPS I deficiency orotic acid is not raised.",
+  "act": "Stop protein, give glucose, start nitrogen scavengers and arginine, and arrange dialysis."
+ },
+ {
+  "id": "g6pd",
+  "title": "Cola-coloured urine",
+  "who": "Man, 24, soldier",
+  "story": "Began a tablet to clear malaria three days ago. Now tired, yellow and passing dark urine.",
+  "organs": [
+   "spleen",
+   "kidneys"
+  ],
+  "mol": "nadph",
+  "tests": [
+   [
+    "Haemoglobin",
+    1,
+    "68 g/L (low)"
+   ],
+   [
+    "Blood film",
+    2,
+    "Bite cells. Heinz bodies on special stain",
+    1
+   ],
+   [
+    "G6PD activity",
+    2,
+    "Low normal (taken during the attack)"
+   ],
+   [
+    "Drug history",
+    1,
+    "Primaquine 30 mg daily",
+    1
+   ],
+   [
+    "Malaria film",
+    1,
+    "Negative"
+   ],
+   [
+    "Direct antiglobulin test",
+    2,
+    "Negative"
+   ],
+   [
+    "Bilirubin",
+    1,
+    "Unconjugated, raised"
+   ]
+  ],
+  "dx": [
+   "G6PD deficiency",
+   "Severe malaria",
+   "Autoimmune haemolytic anaemia",
+   "Sickle cell crisis",
+   "Viral hepatitis"
+  ],
+  "why": "An oxidant drug in a cell that cannot make NADPH. The enzyme level looks almost normal because the weakest cells are already gone and young ones remain.",
+  "act": "Stop primaquine, keep urine flowing, transfuse if needed, and repeat the enzyme test in three months."
+ },
+ {
+  "id": "dka",
+  "title": "Pear drops",
+  "who": "Girl, 16",
+  "story": "Three weeks of thirst and weight loss. Vomiting since last night. Breathing deeply, breath smells sweet.",
+  "organs": [
+   "pancreas",
+   "liver"
+  ],
+  "mol": "bhb",
+  "tests": [
+   [
+    "Blood glucose",
+    1,
+    "29 mmol/L (522 mg/dL)",
+    1
+   ],
+   [
+    "Blood ketones",
+    1,
+    "7.8 mmol/L (normal under 0.6)",
+    1
+   ],
+   [
+    "Blood gas",
+    1,
+    "pH 7.08, PCO2 17, HCO3- 5",
+    1
+   ],
+   [
+    "Potassium",
+    1,
+    "5.4 mmol/L"
+   ],
+   [
+    "Lipase",
+    2,
+    "Slightly raised"
+   ],
+   [
+    "Abdominal CT",
+    3,
+    "Normal"
+   ],
+   [
+    "Urine culture",
+    2,
+    "No growth"
+   ]
+  ],
+  "dx": [
+   "Diabetic ketoacidosis",
+   "Acute pancreatitis",
+   "Appendicitis",
+   "Gastroenteritis",
+   "Hyperosmolar state"
+  ],
+  "why": "No insulin: glucose cannot enter, fat pours out, and the liver turns it into acid ketones. Deep breathing blows off CO2 to compensate.",
+  "act": "Fluid, check potassium, then insulin. Add glucose when it falls to about 14 mmol/L and carry on until the acid clears."
+ },
+ {
+  "id": "gsd1",
+  "title": "Shaking before breakfast",
+  "who": "Girl, 6 months",
+  "story": "Seizures early in the morning. Doll-like face, large belly.",
+  "organs": [
+   "liver"
+  ],
+  "mol": "g6p",
+  "tests": [
+   [
+    "Fasting glucose",
+    1,
+    "1.7 mmol/L (very low)",
+    1
+   ],
+   [
+    "Lactate",
+    1,
+    "9.2 mmol/L (very high)",
+    1
+   ],
+   [
+    "Triglycerides",
+    1,
+    "14 mmol/L (very high)"
+   ],
+   [
+    "Uric acid",
+    1,
+    "High",
+    1
+   ],
+   [
+    "Ketones",
+    1,
+    "Only slightly raised"
+   ],
+   [
+    "Glucagon test",
+    2,
+    "Glucose does not rise, lactate does"
+   ],
+   [
+    "Echo of the heart",
+    2,
+    "Normal"
+   ]
+  ],
+  "dx": [
+   "Von Gierke disease (GSD I)",
+   "Cori disease (GSD III)",
+   "MCAD deficiency",
+   "Pompe disease (GSD II)",
+   "Hereditary fructose intolerance"
+  ],
+  "why": "No glucose 6-phosphatase. Neither glycogen nor gluconeogenesis can release glucose, and the trapped glucose 6-phosphate overflows into lactate, fat and uric acid.",
+  "act": "Feeds every 2 to 3 hours, uncooked cornstarch at night, no fructose or galactose."
+ },
+ {
+  "id": "mcad",
+  "title": "After a tummy bug",
+  "who": "Boy, 14 months",
+  "story": "Always healthy. Vomited all day, slept through the night, and cannot be woken.",
+  "organs": [
+   "liver",
+   "brain"
+  ],
+  "mol": "palmitate",
+  "tests": [
+   [
+    "Blood glucose",
+    1,
+    "1.5 mmol/L (very low)",
+    1
+   ],
+   [
+    "Ketones",
+    1,
+    "Almost absent",
+    1
+   ],
+   [
+    "Ammonia",
+    1,
+    "Moderately raised"
+   ],
+   [
+    "Acylcarnitine profile",
+    2,
+    "C8 octanoylcarnitine very high",
+    1
+   ],
+   [
+    "Insulin",
+    2,
+    "Low, as expected"
+   ],
+   [
+    "Lactate",
+    1,
+    "2.3 mmol/L"
+   ],
+   [
+    "Lumbar puncture",
+    3,
+    "Normal"
+   ]
+  ],
+  "dx": [
+   "MCAD deficiency",
+   "Von Gierke disease (GSD I)",
+   "Insulinoma",
+   "Meningitis",
+   "Galactosaemia"
+  ],
+  "why": "Low glucose without ketones means fat is not being burned. Medium chains get stuck at eight carbons.",
+  "act": "Intravenous glucose now. Then never fast for long, and glucose at the first sign of illness."
+ },
+ {
+  "id": "wernicke",
+  "title": "The staggering man",
+  "who": "Man, 47",
+  "story": "Drinks heavily, eats little. Confused since yesterday. Walks with feet wide apart.",
+  "organs": [
+   "brain"
+  ],
+  "mol": "tpp",
+  "tests": [
+   [
+    "Eye examination",
+    1,
+    "Cannot look to the sides, jerky movements",
+    1
+   ],
+   [
+    "Blood glucose",
+    1,
+    "4.0 mmol/L"
+   ],
+   [
+    "Blood alcohol",
+    1,
+    "Zero"
+   ],
+   [
+    "Red cell transketolase",
+    2,
+    "Rises 35% when TPP is added",
+    1
+   ],
+   [
+    "CT head",
+    3,
+    "No bleed"
+   ],
+   [
+    "Ammonia",
+    1,
+    "Normal"
+   ],
+   [
+    "Lactate",
+    1,
+    "4.6 mmol/L (raised)"
+   ]
+  ],
+  "dx": [
+   "Wernicke encephalopathy",
+   "Hepatic encephalopathy",
+   "Alcohol intoxication",
+   "Subdural haematoma",
+   "Vitamin B12 deficiency"
+  ],
+  "why": "No thiamine, no TPP. PDH and alpha-ketoglutarate dehydrogenase stall, and parts of the brain run out of ATP.",
+  "act": "High-dose thiamine into a vein at once, before or with glucose. Replace magnesium."
+ },
+ {
+  "id": "co",
+  "title": "A family with headache",
+  "who": "Mother and two children",
+  "story": "All three woke with headache and nausea. The generator ran in the kitchen overnight.",
+  "organs": [
+   "lungs",
+   "brain"
+  ],
+  "mol": "co",
+  "tests": [
+   [
+    "Pulse oximetry",
+    1,
+    "99%"
+   ],
+   [
+    "Co-oximetry",
+    1,
+    "Carboxyhaemoglobin 31%",
+    1
+   ],
+   [
+    "PO2 of arterial blood",
+    1,
+    "Normal"
+   ],
+   [
+    "Lactate",
+    1,
+    "3.9 mmol/L"
+   ],
+   [
+    "ECG",
+    1,
+    "Fast rhythm"
+   ],
+   [
+    "Food history",
+    1,
+    "Shared the same stew"
+   ],
+   [
+    "CT head",
+    3,
+    "Normal"
+   ]
+  ],
+  "dx": [
+   "Carbon monoxide poisoning",
+   "Food poisoning",
+   "Migraine",
+   "Cyanide poisoning",
+   "Methaemoglobinaemia"
+  ],
+  "why": "CO takes the haem iron and locks the other sites in the R state. The pulse oximeter cannot tell the difference.",
+  "act": "100% oxygen, take everyone out, and find out who else is in the building."
+ },
+ {
+  "id": "aip",
+  "title": "The fifth admission",
+  "who": "Woman, 26",
+  "story": "Severe belly pain again. Four normal scans. Started a new pill last week and has been dieting.",
+  "organs": [
+   "liver",
+   "colon"
+  ],
+  "mol": "pbg",
+  "tests": [
+   [
+    "Abdominal CT",
+    3,
+    "Normal"
+   ],
+   [
+    "Urine left on the windowsill",
+    1,
+    "Turns dark red",
+    1
+   ],
+   [
+    "Urine porphobilinogen",
+    2,
+    "Extremely high",
+    1
+   ],
+   [
+    "Nerve examination",
+    1,
+    "Weak wrists and ankles",
+    1
+   ],
+   [
+    "Lipase",
+    1,
+    "Normal"
+   ],
+   [
+    "Lead level",
+    2,
+    "Normal"
+   ],
+   [
+    "Sodium",
+    1,
+    "124 mmol/L (low)"
+   ]
+  ],
+  "dx": [
+   "Acute intermittent porphyria",
+   "Lead poisoning",
+   "Acute pancreatitis",
+   "Irritable bowel",
+   "Porphyria cutanea tarda"
+  ],
+  "why": "PBG deaminase is half strength. Fasting and an enzyme-inducing drug push ALA synthase, and ALA and PBG pile up and poison nerves.",
+  "act": "Stop the trigger, give glucose and haemin, and give her a list of safe drugs."
+ },
+ {
+  "id": "gout",
+  "title": "A toe that hates bedsheets",
+  "who": "Man, 58",
+  "story": "Woke at 3 a.m. with a red, burning big toe. Wedding yesterday. Takes a thiazide for blood pressure.",
+  "organs": [
+   "kidneys"
+  ],
+  "mol": "urate",
+  "tests": [
+   [
+    "Serum uric acid",
+    1,
+    "Normal (in the attack)"
+   ],
+   [
+    "Joint fluid microscopy",
+    2,
+    "Needles, negatively birefringent",
+    1
+   ],
+   [
+    "Joint fluid culture",
+    1,
+    "No growth",
+    1
+   ],
+   [
+    "X-ray",
+    2,
+    "Soft tissue swelling only"
+   ],
+   [
+    "White cell count",
+    1,
+    "Slightly raised"
+   ],
+   [
+    "Creatinine",
+    1,
+    "Mildly raised"
+   ],
+   [
+    "Blood glucose",
+    1,
+    "Normal"
+   ]
+  ],
+  "dx": [
+   "Acute gout",
+   "Septic arthritis",
+   "Pseudogout",
+   "Rheumatoid arthritis",
+   "Broken toe"
+  ],
+  "why": "Purines from food and beer, and a diuretic that holds urate back. Urate crystals form in the cool toe. Blood urate can be normal during the attack.",
+  "act": "Colchicine, an NSAID or a steroid now. Later change the thiazide and consider allopurinol."
+ },
+ {
+  "id": "fh",
+  "title": "Lumps on the heel",
+  "who": "Man, 34",
+  "story": "Chest pain on the stairs. Father died at 42. Thick, lumpy tendons above both heels.",
+  "organs": [
+   "heart",
+   "vessels"
+  ],
+  "mol": "cholesterol",
+  "tests": [
+   [
+    "Lipid profile",
+    1,
+    "LDL 8.4, triglycerides 1.2 mmol/L",
+    1
+   ],
+   [
+    "ECG on exercise",
+    2,
+    "Signs of poor blood flow"
+   ],
+   [
+    "Tendon examination",
+    1,
+    "Xanthomas",
+    1
+   ],
+   [
+    "Thyroid tests",
+    1,
+    "Normal"
+   ],
+   [
+    "Genetic test",
+    3,
+    "One faulty LDL receptor gene",
+    1
+   ],
+   [
+    "HbA1c",
+    1,
+    "5.3%"
+   ],
+   [
+    "Liver enzymes",
+    1,
+    "Normal"
+   ]
+  ],
+  "dx": [
+   "Familial hypercholesterolaemia",
+   "Lipoprotein lipase deficiency",
+   "Poor diet alone",
+   "Hypothyroidism",
+   "Type III hyperlipoproteinaemia"
+  ],
+  "why": "Half the LDL receptors are missing, so LDL circulates for much longer. High LDL with normal triglycerides and tendon xanthomas is typical.",
+  "act": "High-dose statin with ezetimibe, treat the heart, and test every close relative."
+ },
+ {
+  "id": "sickle",
+  "title": "Pain after a cold swim",
+  "who": "Young man, 19",
+  "story": "Severe pain in back and thighs for six hours. Has had attacks since childhood.",
+  "organs": [
+   "spleen",
+   "vessels"
+  ],
+  "mol": "valine",
+  "tests": [
+   [
+    "Haemoglobin",
+    1,
+    "74 g/L (his usual is 80)"
+   ],
+   [
+    "Blood film",
+    1,
+    "Sickle cells, target cells, Howell-Jolly bodies",
+    1
+   ],
+   [
+    "Electrophoresis",
+    2,
+    "HbS 88%, HbF 9%, no HbA",
+    1
+   ],
+   [
+    "Oxygen saturation",
+    1,
+    "96%"
+   ],
+   [
+    "Chest X-ray",
+    2,
+    "Clear"
+   ],
+   [
+    "CK",
+    1,
+    "Normal"
+   ],
+   [
+    "Reticulocytes",
+    1,
+    "12% (high)"
+   ]
+  ],
+  "dx": [
+   "Sickle cell painful crisis (HbSS)",
+   "Sickle trait",
+   "Beta-thalassaemia major",
+   "Rhabdomyolysis",
+   "Slipped disc"
+  ],
+  "why": "Cold and dehydration favour polymerisation of HbS. Stiff cells block small vessels in bone. Howell-Jolly bodies show that his spleen no longer works.",
+  "act": "Strong pain relief within 30 minutes, fluids, warmth, oxygen if low. Then talk about hydroxyurea."
+ },
+ {
+  "id": "para",
+  "title": "She says she feels fine",
+  "who": "Student, 20",
+  "story": "Brought in by a worried roommate. Took an overdose of painkillers yesterday evening, 20 hours ago. Now only mild nausea.",
+  "organs": [
+   "liver"
+  ],
+  "mol": "gsh",
+  "tests": [
+   [
+    "Paracetamol level",
+    1,
+    "Above the treatment line for 20 hours",
+    1
+   ],
+   [
+    "ALT",
+    1,
+    "1,150 and rising",
+    1
+   ],
+   [
+    "INR",
+    1,
+    "1.7",
+    1
+   ],
+   [
+    "Blood glucose",
+    1,
+    "4.3 mmol/L"
+   ],
+   [
+    "Aspirin level",
+    1,
+    "Zero"
+   ],
+   [
+    "Creatinine",
+    1,
+    "Normal"
+   ],
+   [
+    "Viral hepatitis tests",
+    3,
+    "Negative"
+   ]
+  ],
+  "dx": [
+   "Paracetamol poisoning",
+   "Viral hepatitis",
+   "Gastroenteritis",
+   "Aspirin poisoning",
+   "Alcoholic hepatitis"
+  ],
+  "why": "Glutathione has run out, and NAPQI is killing liver cells. The first day can feel deceptively well.",
+  "act": "N-acetylcysteine now, even late. Watch INR and pH, call a liver unit early, stay with her, and arrange kind, urgent mental health care."
+ },
+ {
+  "id": "b12",
+  "title": "Tripping in the dark",
+  "who": "Woman, 63",
+  "story": "Tired, sore tongue, tingling feet. Folate tablets helped the tiredness, but she now falls at night.",
+  "organs": [
+   "brain",
+   "smallbowel"
+  ],
+  "mol": "hcy",
+  "tests": [
+   [
+    "Blood count",
+    1,
+    "MCV 112 fL, neutrophils with 6 lobes"
+   ],
+   [
+    "Folate",
+    1,
+    "High (she takes tablets)"
+   ],
+   [
+    "Vitamin B12",
+    1,
+    "Low borderline"
+   ],
+   [
+    "Methylmalonic acid",
+    2,
+    "Very high",
+    1
+   ],
+   [
+    "Intrinsic factor antibodies",
+    2,
+    "Positive",
+    1
+   ],
+   [
+    "Position sense",
+    1,
+    "Lost in the toes",
+    1
+   ],
+   [
+    "HbA1c",
+    1,
+    "5.6%"
+   ]
+  ],
+  "dx": [
+   "Pernicious anaemia (B12 deficiency)",
+   "Folate deficiency",
+   "Diabetic neuropathy",
+   "Multiple sclerosis",
+   "Vitamin B6 excess"
+  ],
+  "why": "Folate repaired DNA synthesis and hid the anaemia. The B12-only step, methylmalonyl-CoA to succinyl-CoA, went on failing, and the spinal cord lost its myelin.",
+  "act": "B12 injections at once and for life. Damage may be only partly reversible."
+ },
+ {
+  "id": "addison",
+  "title": "Always tired, always tanned",
+  "who": "Woman, 31",
+  "story": "Months of fatigue and salt craving. Fainted this morning after a night of vomiting. Dark creases in her palms.",
+  "organs": [
+   "kidneys"
+  ],
+  "mol": "cortisol",
+  "tests": [
+   [
+    "Sodium and potassium",
+    1,
+    "Na+ 121, K+ 6.3",
+    1
+   ],
+   [
+    "Blood glucose",
+    1,
+    "3.1 mmol/L (low)"
+   ],
+   [
+    "Cortisol",
+    2,
+    "Very low although she is in shock",
+    1
+   ],
+   [
+    "ACTH",
+    2,
+    "Very high",
+    1
+   ],
+   [
+    "Pregnancy test",
+    1,
+    "Negative"
+   ],
+   [
+    "TSH",
+    1,
+    "Slightly raised"
+   ],
+   [
+    "Chest X-ray",
+    2,
+    "Old scar at the top of one lung"
+   ]
+  ],
+  "dx": [
+   "Addison disease in crisis",
+   "Pituitary failure",
+   "Gastroenteritis",
+   "Anorexia nervosa",
+   "Kidney failure"
+  ],
+  "why": "The adrenal cortex has failed. No aldosterone: salt is lost and K+ kept. No cortisol: low glucose and shock. High ACTH comes with melanocyte-stimulating hormone. The lung scar suggests old tuberculosis.",
+  "act": "Hydrocortisone and saline now. Do not wait for the results."
+ }
+]
