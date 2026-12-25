@@ -8,7 +8,10 @@ export const XP = { lesson: 40, question: 5, quizPass: 60, quizPerfect: 40, card
 export const RANKS = [
   [0, 'Atom'], [150, 'Molecule'], [450, 'Enzyme'], [1000, 'Pathway'], [1900, 'Organelle'], [3200, 'Cell'], [5000, 'Tissue'], [7500, 'Organ'], [11000, 'Whole human'],
 ];
-// Public matchmaking relays used only when the site runs outside Claude (for example on GitHub Pages).
-// Leave empty to use the library's own list.
-export const RELAYS = [];
+// Public Nostr relays that carry the rooms when the site runs outside Claude, for example on GitHub Pages. Volunteers run them, so
+// they come and go: `node tools/relays.mjs` shows which ones answer. Everyone needs the same list, in the same order.
+export const RELAYS = [
+  'wss://relay.primal.net', 'wss://nos.lol', 'wss://relay.snort.social', 'wss://nostr.mom', 'wss://offchain.pub', 'wss://nostr.data.haus',
+  'wss://relay.ditto.pub', 'wss://nostr.sathoarder.com', 'wss://relay.mostro.network', 'wss://bucket.coracle.social', 'wss://nostr.bitcoiner.social', 'wss://yabu.me',
+];
 export const APP_ID = 'metabolis-biochem-v1';

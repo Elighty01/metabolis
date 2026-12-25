@@ -33,13 +33,13 @@ The first visit loads about 3.5 MB. Other models load when a lesson needs them.
 
 | Where the site runs | How people are connected |
 |---|---|
-| Your own web address, such as GitHub Pages | Directly between browsers (WebRTC). Public Nostr relays introduce them to each other and see only scrambled messages. Nothing is stored. |
+| Your own web address, such as GitHub Pages | Straight from browser to browser (WebRTC) where the network allows it. Where it does not, which is common on mobile data, through public Nostr relays. The relays see only scrambled messages, of a kind they do not keep. |
 | Inside Claude, as a shared page | Through Claude's own live rooms, for signed-in people the page was shared with. The AI tutor and the class question board work here too. |
 | Neither is possible | Between tabs of the same browser |
 
-Some school and mobile networks block direct connections between browsers. Then a room stays empty, and another network, such as a phone hotspot, usually helps. To use your own relays, list them in `RELAYS` in `js/config.js`.
+The relays are listed in `RELAYS` in `js/config.js`. Volunteers run them, and they come and go. The list has twelve, and a room needs only one. Playing this way uses less than half a megabyte a minute. If rooms stop connecting one day, run `node tools/relays.mjs` to see which ones still answer, and replace the others.
 
-Whoever opens the room leads it. If they leave, the next person takes over with nothing lost. A leader can hand the room to someone else from the list of people.
+Whoever opens the room leads it. If they leave, the next person takes over with nothing lost. If their phone sleeps or loses its signal, someone stands in after about ten seconds and hands the lead back when they return. A leader can also hand the room to someone else from the list of people.
 
 ## Change the course
 
@@ -49,6 +49,7 @@ Lessons are plain Markdown in `content/<module>/<number>.md`, with a few lines t
 node tools/index.mjs       after editing lessons or questions
 node tools/files.mjs       after adding files, for offline use
 node tools/validate.mjs    checks everything (the workflow runs it too)
+node tools/relays.mjs      shows which relays for the rooms still answer
 ```
 
 The name, the points and the ranks are in `js/config.js`.
@@ -61,7 +62,7 @@ The name, the points and the ranks are in `js/config.js`.
 | `js/three/` | the 3D stage and its scenes |
 | `js/views/` | the pages |
 | `js/games/` | the games. `body-model.js` is the body behind Glucose Keeper |
-| `js/net/room.js` | rooms |
+| `js/net/` | rooms. `room.js` is what a room does, `board.js` is how people are connected outside Claude |
 | `assets/` | models, pictures, molecule coordinates |
 | `studio/` | the Blender and Python scripts that made the models and pictures |
 | `tools/` | server and checks |
