@@ -1,0 +1,146 @@
+body|A person|hero|||{"r":3.3,"at":[0,5.75,0],"dir":[0.12,0.05,1]}|atlas
+brain|The brain|organ|brain
+heart|The heart|organ|heart||{"r":0.86,"at":[0.16,4.95,0.3]}
+heart_cut|The heart, cut open|organ|heart|inside||organ:heart#inside
+coronary|The coronary vessels|organ|heart|vessels||organ:heart#vessels
+lungs|The lungs|organ|lungs||{"r":1.5,"at":[0,5.05,0.1]}
+airways|The airways|organ|lungs|airway||organ:lungs#airway
+liver|The liver|organ|liver||{"r":1.18,"at":[-0.15,3.7,0.2]}
+liver_in|Vessels inside the liver|organ|liver|inside||organ:liver#inside
+portal|The portal vein|organ|liver|portal||organ:liver#portal
+bile|Bile ducts and gallbladder|organ|liver|bile||organ:liver#bile
+kidneys|The kidneys|organ|kidneys|near|{"r":0.98,"at":[0,3.05,0],"dir":[0.18,0.1,1]}
+pancreas|The pancreas|organ|pancreas||{"r":0.8,"at":[0,3.02,0.4]}
+duct|The pancreatic duct|organ|pancreas|duct||organ:pancreas#duct
+spleen|The spleen|organ|spleen||{"r":0.95,"at":[0.72,3.6,0.1],"dir":[0.6,0.1,1]}
+stomach|The stomach|organ|stomach||{"r":1.1,"at":[0.2,3.6,0.3]}
+gut|The small intestine|organ|smallbowel||{"r":1.35,"at":[0,2,0.4]}
+colon|The colon|organ|colon||{"r":1.5,"at":[0,1.9,0.2]}
+gallbladder|The gallbladder|organ|gallbladder||{"r":0.75,"at":[-0.35,3.35,0.4]}
+thyroid|The thyroid|organ|thyroid||{"r":0.5,"at":[0,6.42,0.1]}
+parathyroid|The parathyroid glands|organ|parathyroid
+adrenals|The adrenal glands|organ|adrenals||{"r":0.85,"at":[0,3.35,0]}
+skeleton|The skeleton|bone||whole|{"r":3.2,"at":[0,5.4,0],"dir":[0.3,0.05,1]}
+femur|The femur|bone||femur||bone#femur
+marrow|Spongy bone with marrow|bone||inside|{"r":0.8,"at":[0.8,0.5,0],"dir":[-0.25,0.1,1]}|bone#inside
+toe|A gouty toe|bone||joint|{"r":0.62,"at":[0.74,-7.35,0.75],"dir":[0.75,0.55,1]}|bone#joint
+rickets|Legs bent by rickets|bone||rickets|{"r":4.2,"at":[0,-3.4,0],"dir":[0.08,0.02,1]}|bone#rickets
+muscle|Muscle|atlas||muscles|{"r":1.35,"at":[1.35,4.95,0],"dir":[0.6,0.05,1]}|atlas#muscles
+fat|Fat under the skin|atlas||fat|{"r":1.5,"at":[0.75,0.6,0],"dir":[0.5,0.05,1]}|atlas#fat
+skin|Skin|atlas||all|{"r":1.25,"at":[0,7.35,0],"dir":[0.4,0.05,1]}|atlas#all
+eye|An eye|atlas||nerves|{"r":0.24,"at":[-0.285,7.773,0.69],"dir":[0.1,0.05,1]}|rhodopsin
+nerves|The nerves|atlas||nerves|{"r":3.0,"at":[0,5.5,0],"dir":[0.1,0.05,1]}|atlas#nerves
+vessels|The blood vessels|atlas||vessels|{"r":3.0,"at":[0,5.0,0],"dir":[0.1,0.05,1]}|atlas#vessels
+artery|A healthy artery|artery||healthy
+streak|A fatty streak|artery||streak
+plaque|A plaque|artery||plaque
+rupture|A plaque that has burst|artery||rupture
+nephron|A nephron|nephron
+glomerulus|The filter of the kidney|nephron||filter|{"r":0.72,"at":[-1.3,1.2,0]}
+tubule|The proximal tubule|nephron||proximal
+villus|A gut villus|villus
+villus_in|A villus, cut open|villus||inside
+gutcell|A gut cell|gutcell
+gutdoor|The sodium-glucose door|gutcell||door
+lobule|A liver lobule|lobule
+islet|A pancreatic islet|islet
+islet_gone|An islet without beta cells|islet||gone
+alveolus|Air sacs of the lung|alveolus
+synapse|A synapse|synapse||release
+synapse_block|A synapse with the pump blocked|synapse||blocked
+nerve|A nerve fibre in its myelin|nerve|||{"k":0.62}
+nerve_bare|A nerve fibre without myelin|nerve||bare|{"k":0.62}
+sarcomere|Muscle filaments|sarcomere||contract
+sickle|A sickle cell|blood||sickle|{"k":0.62}
+polymer|A fibre of sickle haemoglobin|blood||polymer
+clog|A blocked small vessel|blood||block
+cell|A liver cell|cell||whole
+nucleus|The nucleus|cell||nucleus|{"k":0.8}
+rer|Rough endoplasmic reticulum|cell||rer|{"k":0.7}
+golgi|The Golgi|cell||golgi|{"k":0.62}
+lysosome|A lysosome|cell||lysosomes|{"k":0.5}
+perox|A peroxisome|cell||peroxisomes|{"k":0.5}
+droplet|A fat droplet in a cell|cell||lipid|{"k":0.6}
+mito|A mitochondrion|mito||whole
+cristae|Folds inside a mitochondrion|mito||cristae
+hb|Haemoglobin|hb||overview
+hb_t|Haemoglobin, tight form|hb||t
+hb_r|Haemoglobin, relaxed form|hb||r
+haem|A haem group|hb||haem
+hb_co|Haemoglobin with carbon monoxide|hb||co
+bpg|2,3-BPG in haemoglobin|hb||bpg
+enzyme|An enzyme|enzyme||surface
+cleft|The active site|enzyme||cleft
+fit|An enzyme holding its substrate|enzyme||fit
+competitive|An inhibitor in the active site|enzyme||competitive
+allosteric|An inhibitor away from the active site|enzyme||allosteric
+collagen|A collagen helix|collagen||triple|{"k":0.55}
+fibre|Collagen fibres|collagen||fibre
+amyloid|Amyloid|collagen||amyloid
+chain|An unfolded protein|fold||string|{"k":0.24}
+folded|A folded protein|fold||fold
+groel|A chaperone|fold||groel
+insulin|Insulin|insulin||chains
+gpcr|A receptor in the membrane|gpcr||whole
+camp|Cyclic AMP being made|gpcr||camp
+kinase|A protein kinase|kinase||whole
+kinase_drug|A kinase with a drug in it|kinase||inhibitor
+igg|An antibody|igg||whole
+etc|The electron transport chain|chain||overview|{"k":0.7}
+cyanide|Complex IV blocked by cyanide|chain||cyanide|{"k":0.55}
+uncoupler|A leaky membrane|chain||uncoupler|{"k":0.6}
+atps|ATP synthase|atps||whole
+pdc|Pyruvate dehydrogenase|pdc||whole
+dhfr|Dihydrofolate reductase|dhfr||whole
+rhodopsin|Rhodopsin|rhodopsin||flip
+membrane|A cell membrane|membrane||bilayer
+glut|A glucose transporter|membrane||glut|{"k":0.75}
+nak|The sodium pump|membrane||nak|{"k":0.8}
+irec|The insulin receptor|membrane||ir|{"k":0.8}
+channel|A potassium channel|membrane||channel|{"k":0.75}
+ldl|An LDL particle|ldl||layers
+lipos|Lipoproteins of all sizes|ldl||sizes|{"k":0.8}
+fatdrop|A drop of fat in the gut|fatdrop||droplet
+bilesalts|Bile salts on a drop of fat|fatdrop||bile
+lipase|Lipase at work|fatdrop||lipase
+micelle|Micelles|fatdrop||micelle
+glycogen|Glycogen|glycogen||grow
+branch|Branches of glycogen|glycogen||branch
+dna|DNA|dna||helix|{"k":0.55}
+pairs|Base pairs|dna||pairs
+nucleosome|DNA round histones|dna||nucleosome
+fork|A replication fork|dna||fork|{"k":0.5}
+rnapol|RNA polymerase at work|dna||transcribe|{"k":0.4}
+damage|Damaged DNA|dna||damage|{"k":0.55}
+repair|DNA being repaired|dna||repair|{"k":0.55}
+cas9|Cas9 on DNA|dna||cas9|{"k":0.42}
+pcr|DNA being copied in a tube|dna||pcr|{"k":0.5}
+telomere|The end of a chromosome|dna||telomere|{"k":0.6}
+ribosome|A ribosome|ribosome||whole
+translate|A ribosome making protein|ribosome||translate
+antibiotic|An antibiotic in a ribosome|ribosome||antibiotic
+waterdance|Water molecules holding on to each other|water||hbond
+acid|An acid in water|water||acid
+buffer|A buffer|water||buffer
+pill|A pill|prop|pill
+drop|A drop of water|prop|drop
+oil|A drop of oil|prop|oil
+sun|The sun|prop|sun||{"r":1.5,"dir":[0.02,0.02,1]}
+flame|A flame|prop|flame||{"r":1.35,"dir":[0.02,0.02,1]}
+battery|A battery|prop|battery
+lock|A lock and its key|prop|lock
+sugar|Sugar cubes|prop|sugar
+beaker|A beaker|prop|beaker
+cup|A glass of water|prop|cup
+syringe|A syringe|prop|syringe
+coins|Coins|prop|coins
+clock|A clock|prop|clock||{"r":1.3,"dir":[0.25,0.1,1]}
+plate|A plate of food|prop|plate||{"r":1.35,"dir":[0.1,0.9,1]}
+bread|Bread|prop|bread
+cassava|Cassava|prop|cassava
+egg|An egg|prop|egg
+rbc|A red blood cell|prop|redcell|||blood#flow
+scell|A sickled red cell|prop|sicklecell|||blood#sickle
+bacterium|A bacterium|prop|bacterium
+helix|An alpha helix|fold||helix|{"k":0.4}
+bladder|The bladder|organ|kidneys||{"r":1.5,"at":[0,1.0,0.3],"dir":[0.25,0.12,1]}|focus:bladder

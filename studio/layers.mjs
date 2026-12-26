@@ -1,0 +1,12 @@
+// node layers.mjs : body/out/*.bin -> ../assets/models/b_<layer>.json (meshopt-compressed glb in base64) and body-parts.json
+import { Document, NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import { meshopt } from '@gltf-transform/functions'; import { MeshoptEncoder } from 'meshoptimizer'; import fs from 'fs';
+await MeshoptEncoder.ready; const A = 'body/out/', OUT = '../assets/', meta = JSON.parse(fs.readFileSync(A + 'meta.json')); const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
+const T = { '<f4': Float32Array, float32: Float32Array, uint8: Uint8Array, uint32: Uint32Array, '<u4': Uint32Array, int16: Int16Array, '<i2': Int16Array }, sem = { pos: ['POSITION', 'VEC3'], nor: ['NORMAL', 'VEC3'], col: ['COLOR_0', 'VEC4', 1], tag: ['_TAG', 'VEC4'], q: ['_Q', 'VEC3'] };
+const only = process.argv.slice(2);
+for (const [ly, m] of Object.entries(meta.layers)) { if (only.length && !only.includes(ly)) continue;
+  const raw = fs.readFileSync(A + ly + '.bin'), ab = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length), doc = new Document(), buf = doc.createBuffer(), prim = doc.createPrimitive();
+  for (const [k, [o, t, sh]] of Object.entries(m.arrays)) { const C = T[t], arr = new C(ab, o, sh.reduce((a, b) => a * b, 1)); if (k === 'idx') prim.setIndices(doc.createAccessor().setArray(new Uint32Array(arr)).setType('SCALAR').setBuffer(buf)); else { const [s, ty, n] = sem[k]; prim.setAttribute(s, doc.createAccessor().setArray(new C(arr)).setType(ty).setNormalized(!!n).setBuffer(buf)); } }
+  prim.setMaterial(doc.createMaterial(ly)); doc.createScene().addChild(doc.createNode(ly).setMesh(doc.createMesh(ly).addPrimitive(prim)));
+  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8 })); const g = await io.writeBinary(doc); fs.writeFileSync(`${OUT}models/b_${ly}.json`, JSON.stringify({ glb: Buffer.from(g).toString('base64') })); console.log(ly, 'glb', (g.length / 1024) | 0, 'KB, json', (fs.statSync(`${OUT}models/b_${ly}.json`).size / 1024) | 0, 'KB');
+}
+fs.writeFileSync(OUT + 'data/body-parts.json', JSON.stringify({ groups: meta.groups, layers: Object.fromEntries(Object.entries(meta.layers).map(([k, m]) => [k, m.parts])) })); console.log('parts', (fs.statSync(OUT + 'data/body-parts.json').size / 1024) | 0, 'KB');

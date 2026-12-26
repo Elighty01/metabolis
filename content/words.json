@@ -1,0 +1,294 @@
+{
+"polar": [
+"Polar",
+"A molecule with a slightly negative end and a slightly positive end, like a weak magnet. Water is one."
+],
+"hydrogen bond": [
+"Hydrogen bond",
+"A weak attraction between a hydrogen on one molecule and an oxygen or nitrogen on another. Weak alone, strong in large numbers."
+],
+"hydrophobic effect": [
+"Hydrophobic effect",
+"Water molecules prefer each other, so they push fats and oils together. It folds proteins and holds membranes together."
+],
+"buffer": [
+"Buffer",
+"A mixture that soaks up added acid or alkali, so that the pH hardly changes."
+],
+"carbonic anhydrase": [
+"Carbonic anhydrase",
+"The enzyme that turns CO2 and water into bicarbonate and H+, and back again, a million times a second."
+],
+"compensation": [
+"Compensation",
+"What the healthy side does to help. If the kidneys' side goes wrong, breathing changes. If the lungs go wrong, the kidneys adjust."
+],
+"zwitterion": [
+"Zwitterion",
+"A molecule that carries a plus at one end and a minus at the other, so that it is neutral overall."
+],
+"disulphide bond": [
+"Disulphide bond",
+"A strong link between the sulphurs of two cysteines. It holds a protein in shape like a staple."
+],
+"isoelectric point": [
+"Isoelectric point (pI)",
+"The pH at which a protein has as many plus charges as minus charges and does not move in an electric field."
+],
+"peptide bond": [
+"Peptide bond",
+"The link between two amino acids in a chain. It is flat and stiff."
+],
+"denaturation": [
+"Denaturation",
+"Loss of a protein's shape through heat, acid or chemicals. The chain itself is not cut."
+],
+"chaperone": [
+"Chaperone",
+"A helper protein that keeps other proteins from clumping while they fold."
+],
+"amyloid": [
+"Amyloid",
+"Misfolded protein stacked in flat sheets. The body cannot clear it, and it damages the organ it lies in."
+],
+"prion": [
+"Prion",
+"A misfolded protein that makes healthy copies misfold too. It can pass on disease without any DNA."
+],
+"cooperativity": [
+"Cooperativity",
+"When the first molecule that binds makes it easier for the next ones. It gives an S-shaped curve."
+],
+"p50": [
+"P50",
+"The oxygen pressure at which half the seats are filled. A low P50 means a tight grip."
+],
+"thalassaemia": [
+"Thalassaemia",
+"An inherited shortage of alpha or beta chains of haemoglobin."
+],
+"ferritin": [
+"Ferritin",
+"The protein that stores iron in cells. A little of it in blood shows how full the stores are."
+],
+"enzyme": [
+"Enzyme",
+"A protein that makes one kind of reaction much faster and is not used up."
+],
+"substrate": [
+"Substrate",
+"The molecule that an enzyme works on."
+],
+"activation energy": [
+"Activation energy",
+"The hill of energy that molecules must climb before they can react. Enzymes make it lower."
+],
+"coenzyme": [
+"Coenzyme",
+"A small helper molecule that an enzyme needs, often made from a B vitamin."
+],
+"allosteric": [
+"Allosteric",
+"Control from a second site: a molecule binds away from the active site and changes the enzyme's shape."
+],
+"zymogen": [
+"Zymogen",
+"An enzyme made in a sleeping form. One cut wakes it up."
+],
+"emphysema": [
+"Emphysema",
+"A lung disease in which the walls between the air sacs are destroyed."
+],
+"isoenzyme": [
+"Isoenzyme",
+"A slightly different version of an enzyme that does the same job in another organ."
+],
+"delta g": [
+"ΔG, free energy",
+"The drop or climb in energy of a reaction. Negative means it can run by itself."
+],
+"proton gradient": [
+"Proton gradient",
+"More H+ on one side of a membrane than on the other. It stores energy like water behind a dam."
+],
+"uncoupler": [
+"Uncoupler",
+"Something that lets H+ leak back through the membrane, so that fuel is burned for heat without making ATP."
+],
+"free radical": [
+"Free radical",
+"A molecule with a single, unpaired electron. It attacks whatever it touches."
+],
+"secondary active transport": [
+"Secondary active transport",
+"Using the push of one substance running downhill (often sodium) to drag another one uphill."
+],
+"hexokinase": [
+"Hexokinase",
+"The enzyme that puts the first phosphate on glucose and so traps it in the cell. In liver a relative, glucokinase, does it."
+],
+"wernicke encephalopathy": [
+"Wernicke encephalopathy",
+"Brain damage from lack of vitamin B1: confusion, eye trouble and an unsteady walk. Quick thiamine can reverse it."
+],
+"anaplerotic": [
+"Anaplerotic",
+"\"Filling up\": a reaction that puts back what other pathways have taken from the TCA cycle."
+],
+"camp": [
+"cAMP",
+"Cyclic AMP, a small messenger inside the cell. Glucagon and adrenaline raise it."
+],
+"lysosome": [
+"Lysosome",
+"The cell's recycling bag, full of enzymes that work in acid and take worn-out things apart."
+],
+"gluconeogenesis": [
+"Gluconeogenesis",
+"Making new glucose from things that are not sugar, mostly in the liver."
+],
+"gag": [
+"Glycosaminoglycan (GAG)",
+"A long chain of sugar pairs with many negative charges. It holds water like a sponge."
+],
+"triacylglycerol": [
+"Triacylglycerol",
+"Ordinary fat: three fatty acids on one glycerol. On a lab form it is called triglyceride."
+],
+"micelle": [
+"Micelle",
+"A tiny ball of soap-like molecules with fatty things hidden inside. It carries fat through water."
+],
+"chylomicron": [
+"Chylomicron",
+"The large parcel in which fat from food travels from the gut, by lymph, into the blood."
+],
+"peroxisome": [
+"Peroxisome",
+"A small bag in the cell that shortens very long fats and handles hydrogen peroxide."
+],
+"phospholipid": [
+"Phospholipid",
+"A fat with a head that likes water and two tails that do not. Membranes are made of it."
+],
+"apoptosis": [
+"Apoptosis",
+"The tidy, planned death of a cell. It packs itself up and is eaten without inflammation."
+],
+"sphingolipid": [
+"Sphingolipid",
+"A membrane fat built on ceramide. There is a lot of it in nerves."
+],
+"apolipoprotein": [
+"Apolipoprotein",
+"The protein label on a fat parcel. It tells enzymes and receptors what to do with it."
+],
+"endothelium": [
+"Endothelium",
+"The single layer of cells that lines every blood vessel."
+],
+"scavenger receptor": [
+"Scavenger receptor",
+"A door on macrophages for damaged LDL. It has no off switch."
+],
+"aminotransferase": [
+"Aminotransferase",
+"An enzyme that moves an amino group from one molecule to another, with the help of vitamin B6. ALT and AST are two of them."
+],
+"astrocyte": [
+"Astrocyte",
+"A star-shaped helper cell of the brain. It feeds and protects the nerve cells."
+],
+"megaloblastic anaemia": [
+"Megaloblastic anaemia",
+"Too few and too large red cells, because the marrow cannot copy its DNA in time."
+],
+"dhfr": [
+"DHFR",
+"Dihydrofolate reductase, the enzyme that recharges folate after each job."
+],
+"xanthine oxidase": [
+"Xanthine oxidase",
+"The enzyme that makes uric acid out of old purines. Allopurinol blocks it."
+],
+"conjugated bilirubin": [
+"Conjugated bilirubin",
+"Bilirubin with sugar tied to it by the liver. It dissolves in water and can leave in bile or urine."
+],
+"kernicterus": [
+"Kernicterus",
+"Brain damage in a newborn from too much bilirubin. It can be prevented."
+],
+"ferroportin": [
+"Ferroportin",
+"The only door through which iron leaves a cell. Hepcidin destroys it."
+],
+"antiparallel": [
+"Antiparallel",
+"Side by side but in opposite directions, like the two lanes of a road."
+],
+"histone": [
+"Histone",
+"The positive protein that forms the reel round which DNA is wound."
+],
+"imprinting": [
+"Imprinting",
+"Some genes are locked depending on whether they came from the mother or the father."
+],
+"semiconservative": [
+"Semiconservative",
+"Each copy keeps one old strand and gets one new one."
+],
+"telomere": [
+"Telomere",
+"The blank end of a chromosome. It protects the genes and gets shorter with each division."
+],
+"microsatellite instability": [
+"Microsatellite instability",
+"Short repeated bits of DNA have different lengths in a tumour. It is a sign that the proof-readers are missing."
+],
+"promoter": [
+"Promoter",
+"The landing place in front of a gene, where reading begins."
+],
+"spliceosome": [
+"Spliceosome",
+"The machine that cuts introns out of a message and joins the exons."
+],
+"codon": [
+"Codon",
+"A word of three letters in the message. It stands for one amino acid or for stop."
+],
+"trna": [
+"tRNA",
+"The small helper that fits a word of the message at one end and carries the matching amino acid at the other."
+],
+"anticipation": [
+"Anticipation",
+"A disease that starts earlier and is worse in each generation, because a repeat in the gene grows."
+],
+"primer": [
+"Primer",
+"A short piece of DNA that marks where copying is to begin."
+],
+"restriction enzyme": [
+"Restriction enzyme",
+"Scissors from bacteria that cut DNA only at one exact word."
+],
+"guide rna": [
+"Guide RNA",
+"A short RNA with the address where Cas9 is to cut."
+],
+"second messenger": [
+"Second messenger",
+"A small molecule that carries a hormone's message on inside the cell, such as cAMP or calcium."
+],
+"c-peptide": [
+"C-peptide",
+"The piece cut out when insulin is made. It shows how much insulin the patient's own pancreas is making."
+],
+"gfr": [
+"GFR",
+"How much fluid the kidneys filter in a minute. It shows how strong they are."
+]
+}

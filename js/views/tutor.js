@@ -12,11 +12,17 @@ LESSON: ${title}
 ${text}`;
 const ASK = [
   ['Explain it more simply', 'Explain the main idea of this lesson again, more simply, with one everyday comparison.'],
+  ['Another problem like this', 'Give me one new problem in the style of the worked example in this lesson, with other numbers or another patient. Do not show the solution. Wait for my answer, then check it step by step.'],
   ['Give me a patient', 'Tell me about one patient, in three sentences, whose illness this lesson explains. Then ask me one question about it and wait for my answer.'],
   ['Viva me', 'Give me an oral exam on this lesson. Ask one question at a time and wait. After each answer say what was right, what was missing, and give a mark out of 5. After four questions give the total and tell me what to read again. Start with the first question now.'],
   ['Where do people slip up?', 'What do students most often get wrong about this in exams? Give three traps, each with the right version.'],
 ];
-const lessonText = (doc) => doc.nodes.map((n) => (n.t === 'md' ? n.text : n.t === 'box' ? `(${n.title || n.kind}) ${n.text}` : '')).filter(Boolean).join('\n\n').replace(/\[\[([a-z0-9]+)(?:\\?\|([^\]]+))?\]\]/g, (_, a, b) => b || a).slice(0, 14000);
+const PART = {
+  md: (n) => n.text, box: (n) => `(${n.title || n.kind}) ${n.text}`, figure: (n) => (n.caption ? `(Illustration) ${n.caption}` : ''),
+  example: (n) => `(Worked example: ${n.title}) ${n.text}\n${n.steps.map((s, i) => `${i + 1}. ${s.text}`).join('\n')}`,
+  case: (n) => `(True story: ${n.title}) ${n.text}\n${n.steps.map((s) => `${s.h}: ${s.text}`).join('\n')}`,
+};
+const lessonText = (doc) => doc.nodes.map((n) => PART[n.t]?.(n) || '').filter(Boolean).join('\n\n').replace(/\[\[([a-z0-9]+)(?:\\?\|([^\]]+))?\]\]/g, (_, a, b) => b || a).replace(/\{\{([^}|]+)(?:\|[^}]+)?\}\}/g, '$1').slice(0, 15000);
 
 /** A small chat with Claude. `system` is sent with the first message. */
 export function chat(system, prompts, { hint = 'Ask anything about this lesson' } = {}) {

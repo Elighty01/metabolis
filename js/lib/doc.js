@@ -4,7 +4,10 @@
 //   %% cue <name>                     moves the 3D stage when this point scrolls into view
 //   %% widget <name>                  an interactive lab
 //   %% pathway <id>                   a tappable pathway strip (data: content/pathways.json)
-//   %% clinic | Title ... %% end      boxes: clinic, trap, memory, key
+//   %% clinic | Title ... %% end      boxes: clinic, trap, memory, key, plain (the idea in everyday words)
+//   %% figure <kind> | Caption ... %% end   an illustration, see js/lib/figure.js
+//   %% example | Title ... %% end     a worked example: the problem, then one line per step, each starting with "> "
+//   %% case | Title ... %% end        a true story: text, "> Heading | what came next" (opens on tap), "source: Name, year | https://..."
 //   %% question <id> | <type> ... %% end
 //        choice, multi   "- wrong"  "+ right"
 //        number          "= answer" and "~ tolerance"
@@ -12,8 +15,9 @@
 //        match           "left = right"
 //        spot            "@ node,node"  (tap the 3D model)
 //        every type      "? explanation"
+import { parseFigure } from './figure.js';
 const LINE = new Set(['cue', 'widget', 'pathway']);
-const BOX = new Set(['clinic', 'trap', 'memory', 'key', 'question', 'table']);
+const BOX = new Set(['clinic', 'trap', 'memory', 'key', 'question', 'table', 'plain', 'figure', 'example', 'case']);
 const DIR = /^%%\s*([a-z]+)(?:\s+(.*?))?\s*$/;
 
 export function parseLesson(src) {
@@ -50,10 +54,18 @@ export function parseLesson(src) {
 
 function finish(box, errors) {
   if (box.name === 'question') return parseQuestion(box, errors);
+  if (box.name === 'figure') return { t: 'figure', caption: box.b, fig: parseFigure(box.a, box.body.join('\n'), (m) => errors.push(`figure "${box.b || box.a}" from line ${box.line}: ${m}`)) };
+  if (box.name === 'example' || box.name === 'case') return parseSteps(box, errors);
   if (box.name === 'table') return { t: 'md', text: box.body.join('\n').trim() };
-  return { t: 'box', kind: box.name, title: box.b || (box.name === 'clinic' ? box.a : ''), text: box.body.join('\n').trim() };
+  return { t: 'box', kind: box.name, title: box.b || (box.name === 'clinic' || box.name === 'plain' ? box.a : ''), text: box.body.join('\n').trim() };
 }
 
+function parseSteps(box, errors) {
+  const n = { t: box.name, title: box.a || box.b, text: '', steps: [], source: [] }, intro = []; let cur = null;
+  for (const raw of box.body) { const s = raw.trim(), m = /^source:\s*(.*?)(?:\s\|\s(https?:\S+))?$/.exec(s); if (m) { n.source.push([m[1], m[2] || '']); continue; } if (s.startsWith('> ')) { const t = s.slice(2), i = box.name === 'case' ? t.indexOf(' | ') : -1; cur = { h: i < 0 ? '' : t.slice(0, i).trim(), text: [i < 0 ? t : t.slice(i + 3)] }; n.steps.push(cur); } else (cur ? cur.text : intro).push(raw); }
+  n.text = intro.join('\n').trim(); n.steps.forEach((x) => { x.text = x.text.join('\n').trim(); }); if (!n.text) errors.push(`${box.name} "${n.title}": no opening text`); if (box.name === 'example' && n.steps.length < 2) errors.push(`example "${n.title}": needs at least two steps`); if (box.name === 'case' && !n.source.length) errors.push(`case "${n.title}": needs a source`); if (box.name === 'case' && n.steps.some((x) => !x.h)) errors.push(`case "${n.title}": every part that opens needs "Heading | text"`);
+  return n;
+}
 function parseQuestion(box, errors) {
   const q = { t: 'question', id: box.a, type: box.b || 'choice', prompt: '', options: [], explain: '' };
   const prompt = [], ex = [];

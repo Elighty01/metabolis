@@ -9,8 +9,10 @@ import { read, stopReading } from '../lib/speak.js';
 import { questionCard } from './question.js';
 import { Stage, webgl } from '../three/engine.js';
 import { widget } from './labs.js';
+import { figure, example, realCase, loadSprites } from './figure.js';
+import { explainWord } from './words.js';
 
-const BOX = { clinic: ['steth', 'At the bedside'], trap: ['bolt', 'Exam trap'], memory: ['spark', 'Remember it'], key: ['check', 'Take this with you'] };
+const BOX = { clinic: ['steth', 'At the bedside'], trap: ['bolt', 'Exam trap'], memory: ['spark', 'Remember it'], key: ['check', 'Take this with you'], plain: ['bulb', 'In plain words'] };
 const KNOWN = { blood: ['flow', 'polymer', 'sickle', 'block'], cell: ['whole', 'nucleus', 'rer', 'golgi', 'ser', 'mitochondria', 'lysosomes', 'peroxisomes', 'lipid', 'glycogen'] };
 const split = (s) => { const i = s.indexOf(':'); return i < 0 ? [s] : [s.slice(0, i), s.slice(i + 1)]; };
 
@@ -21,7 +23,7 @@ export function resolveCue(c, at, base) {
   if (at.cur !== base && (c.startsWith('step:') || (KNOWN[at.cur[0]] && !KNOWN[at.cur[0]].includes(c)))) at.cur = base; return { scene: at.cur[0], arg: at.cur[1], cue: c };
 }
 export async function lessonView([mod, n]) {
-  const key = `${mod}/${n}`, L = lessonMeta(key); if (!L) throw new Error('No such lesson'); const [doc] = await Promise.all([lesson(key), molecules()]);
+  const key = `${mod}/${n}`, L = lessonMeta(key); if (!L) throw new Error('No such lesson'); const [doc] = await Promise.all([lesson(key), molecules(), loadSprites()]);
   const flat = store.s.settings.flat || !webgl(), art = h('article.art'), host = h('div.lstage', { 'data-c': L.m.course.color }), bar = h('i'), base = split(doc.meta.stage), marks = [];
   const back3d = h('button.btn.back3d', { type: 'button', hidden: true, onclick: () => { back3d.hidden = true; peek.hidden = true; aside = false; cur = null; follow(true); } }, icon('rotate', 18), 'Back to the lesson'), big = h('button.ib', { type: 'button', 'aria-label': 'Enlarge the model', onclick: () => { const on = host.classList.toggle('tall'); fill(big, icon(on ? 'shrink' : 'expand')); if (on) scrollTo({ top: 0 }); } }, icon('expand'));
   const voice = h('button.ib', { type: 'button', 'aria-label': 'Read aloud', onclick: () => speak() }, icon('sound')), peek = h('div.organ-pop.peek', { hidden: true });
@@ -36,6 +38,7 @@ export async function lessonView([mod, n]) {
     else if (x.t === 'widget') art.append(widget(x.name));
     else if (x.t === 'pathway') art.append(pathStrip(x.name, await pathways(), (id, i) => side(() => stage.show('path', id).then(() => stage?.cue('step:' + i)))));
     else if (x.t === 'box') { const [ic, t] = BOX[x.kind]; art.append(h('aside.box.' + x.kind, h('h4', icon(ic, 21), x.title || t), h('div', { html: markdown(x.text, molNames) }))); }
+    else if (x.t === 'figure') art.append(figure(x, { live: !flat })); else if (x.t === 'example') art.append(example(x)); else if (x.t === 'case') art.append(realCase(x));
     else if (x.t === 'question') art.append(questionCard(x, { spot: flat ? null : spot }));
   }
   const end = h('div.row', { style: { margin: '30px 0 10px' } }), finish = h('button.btn.go.big.full', { type: 'button', onclick: () => { const first = store.lesson(key); sfx.win(); if (!first) toast('Already finished. Good revision.'); paintEnd(); } }, icon('check'), 'Finish this lesson');
@@ -55,14 +58,21 @@ export async function lessonView([mod, n]) {
   addEventListener('scroll', onScroll, { passive: true });
   function side(f) { if (!stage) return; aside = true; back3d.hidden = false; f(); }
   function spot(targets, cb) { if (!stage) return cb(true); aside = true; const y = host.getBoundingClientRect(); if (y.bottom < 120) host.scrollIntoView({ behavior: 'smooth' }); const run = async () => { const [s, a] = split(doc.meta.stage); await stage.show(s, a); const c = stage.act?.cues?.whole || stage.act?.cues?.overview; if (c) { stage.cueName = ''; stage.cue(stage.act.cues.whole ? 'whole' : 'overview'); } stage.clearLabels(); toast('Tap the model above'); stage.onpick = (p) => { if (!p) return; const nm = p.name || p.object?.name || ''; if (!nm) return; const ok = targets.includes(nm) || targets.some((t) => nm.startsWith(t)); stage.onpick = null; stage.flash(p.object, ok ? '#35e08a' : '#ff2a4d', 1.6); setTimeout(() => { aside = false; cur = null; cb(ok); }, 700); }; }; run(); }
-  el.addEventListener('click', (e) => { const b = e.target.closest('.mol'); if (b) openMol(b.dataset.mol); });
+  el.addEventListener('click', (e) => { const b = e.target.closest('.mol,.dish[data-mol]'), d = e.target.closest('.dish[data-cue]'), w = e.target.closest('.word'); if (b) openMol(b.dataset.mol); else if (d) openScene(d.dataset.cue); else if (w) explainWord(w); });
+  /** "organ:heart#inside": a scene, its argument and a view. */
+  function openScene(q) { const [a, c] = q.split('#'), [s, g] = split(a); sfx.tap(); peek.hidden = true; if (host.getBoundingClientRect().bottom < 120) host.scrollIntoView({ behavior: 'smooth' }); side(async () => { await stage.show(s, g); if (c && !dead) stage.cue(c); }); }
   async function openMol(id) { const m = (await molecules()).get(id); if (!m) return; sfx.tap(); peek.hidden = false; fill(peek, h('h2', m.n, h('button.ib.plain', { type: 'button', 'aria-label': 'Close', onclick: () => back3d.click() }, icon('close'))), h('p.small', { style: { margin: '0 0 8px' }, html: `<b>${m.f.replace(/(\d+)/g, '<sub>$1</sub>')}</b> &nbsp; ${m.mw} g/mol<br>${chem(m.w)}` }), h('a', { href: `#mol-${id}` }, h('i'), 'Open in the molecule library')); side(() => stage.show('mols', id)); }
   const onMol = (e) => openMol(e.detail); document.addEventListener('open-molecule', onMol);
   const onLab = (e) => { const c = e.detail.cue; if (stage?.act && c && (stage.act.cues?.[c] || (stage.act.focusOn && /^(flow|focus):/.test(c)))) stage.cue(c); }; document.addEventListener('lab', onLab);
-  function speak() { if (reading) { stopReading(); return; } const B = $$('h1,.sum,h2,h3,p,li,h4', art).filter((e) => !e.closest('.q,.lab-w,.pw,#after,.row') && e.textContent.trim() && !(e.tagName === 'P' && e.closest('li'))), y = host.getBoundingClientRect().bottom, from = Math.max(0, B.findIndex((e) => e.getBoundingClientRect().bottom > Math.min(y, innerHeight - 80))); reading = true; fill(voice, icon('stop')); voice.setAttribute('aria-label', 'Stop reading'); read(B.slice(from).map((e) => ({ el: e, text: plain(e.innerText).replace(/\s+/g, ' ') })), () => { reading = false; fill(voice, icon('sound')); voice.setAttribute('aria-label', 'Read aloud'); }); }
+  function speak() { if (reading) { stopReading(); return; } openAll(art); const B = $$('h1,.sum,h2,h3,p,li,h4,figcaption,.st > button', art).filter((e) => !e.closest('.q,.lab-w,.pw,#after,.row,.src,.zone,.art-fig') && !(e.closest('figure') && e.tagName !== 'FIGCAPTION') && e.textContent.trim() && !(e.tagName === 'P' && e.closest('li'))), y = host.getBoundingClientRect().bottom, from = Math.max(0, B.findIndex((e) => e.getBoundingClientRect().bottom > Math.min(y, innerHeight - 80))); reading = true; fill(voice, icon('stop')); voice.setAttribute('aria-label', 'Stop reading'); read(B.slice(from).map((e) => ({ el: e, text: aloud(e) })), () => { reading = false; fill(voice, icon('sound')); voice.setAttribute('aria-label', 'Read aloud'); }); }
   return { el, title: L.title, tab: 'home', full: true, mount() { store.visit(key); if (!flat) { stage = new Stage(host, { padTop: 60, poster: `assets/img/${mod}.webp` }); if (!marks.length) marks.push({ m: art.firstChild, scene: base[0], arg: base[1], cue: '' }); follow(true); } else follow(); },
     destroy() { dead = true; stopReading(); removeEventListener('scroll', onScroll); document.removeEventListener('open-molecule', onMol); document.removeEventListener('lab', onLab); stage?.release(); } };
 }
+
+/** Show every step of the examples and every part of the story, for somebody who listens. */
+function openAll(art) { $$('.ex', art).forEach((x) => { for (let b, k = 0; k < 12 && (b = x.querySelector('.row .line') || x.querySelector('.row .btn')); k++) b.click(); }); $$('.st > button[aria-expanded=false]', art).forEach((b) => b.click()); }
+/** What a voice should say for a piece of the page: powers of ten in words. */
+function aloud(e) { const c = e.cloneNode(true); $$('sup', c).forEach((s) => { if (/10$/.test(s.previousSibling?.textContent || '')) s.textContent = ' to the power of ' + s.textContent; }); return plain(c.textContent).replace(/\s+/g, ' ').trim(); }
 
 /** A pathway as a list of tappable steps. */
 export function pathStrip(id, P, onStep) {

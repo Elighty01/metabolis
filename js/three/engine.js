@@ -34,7 +34,10 @@ function studio(r) {
 // ---- materials ------------------------------------------------------------------------------------------------
 const RIM = (m, k = .5) => { m.onBeforeCompile = (sh) => { sh.uniforms.uRim = { value: k }; sh.fragmentShader = 'uniform float uRim;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'float rm = pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 2.4); outgoingLight += diffuseColor.rgb * rm * uRim;\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'rim' + k; return m; };
 const strip = (o) => { const { rim, ...r } = o; return r; };
-export const waxy = (o = {}) => RIM(new T.MeshPhysicalMaterial({ roughness: .4, metalness: 0, envMapIntensity: .85, clearcoatRoughness: .25, ...strip(o), clearcoat: store.s.settings.lite ? 0 : o.clearcoat ?? .35 }), o.rim ?? .5);
+// Lighter 3D: chosen on the Me page, or noticed here when a phone cannot keep up even with fewer pixels. Then it holds for this visit.
+let weak = false, sharp = 1; try { weak = sessionStorage.weak3d === '1'; } catch { /* no storage here */ }
+export const lite = () => store.s.settings.lite || weak;
+export const waxy = (o = {}) => RIM(new T.MeshPhysicalMaterial({ roughness: .4, metalness: 0, envMapIntensity: .85, clearcoatRoughness: .25, ...strip(o), clearcoat: lite() ? 0 : o.clearcoat ?? .35 }), o.rim ?? .5);
 export const plastic = (color, o = {}) => RIM(new T.MeshStandardMaterial({ color, roughness: .34, metalness: 0, envMapIntensity: .9, ...strip(o) }), o.rim ?? .35);
 export const glow = (color, i = 1.6) => new T.MeshBasicMaterial({ color: new T.Color(color).multiplyScalar(i), toneMapped: false });
 export const ghostly = (color = '#ff9db4', k = 1) => new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.FrontSide, uniforms: { c: { value: new T.Color(color) }, k: { value: k }, y0: { value: -99 }, y1: { value: -98 } },
@@ -46,13 +49,14 @@ const cache = new Map();
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 loader.register((p) => { p.textureLoader = new T.TextureLoader(p.options.manager); return { name: 'plain-textures' }; });
 const bytes = (b64) => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(b64).buffer; const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; };
+const parse = async (name) => { const r = await fetch(`assets/models/${name}.json`); if (!r.ok) throw new Error('model ' + name); const g = await loader.parseAsync(bytes((await r.json()).glb), ''); g.scene.updateMatrixWorld(true); return g; };
+/** A model as it is in the file, for scenes that bring their own materials. */
+export function loadRaw(name) { const k = 'raw:' + name; if (!cache.has(k)) cache.set(k, parse(name).then((g) => g.scene).catch((e) => { cache.delete(k); throw e; })); return cache.get(k); }
 export function loadModel(name) {
   if (!cache.has(name)) cache.set(name, (async () => {
-    const r = await fetch(`assets/models/${name}.json`); if (!r.ok) throw new Error('model ' + name);
-    const g = await loader.parseAsync(bytes((await r.json()).glb), '');
-    g.scene.updateMatrixWorld(true);
+    const g = await parse(name);
     g.scene.traverse((o) => { if (!o.isMesh) return; const m = o.material, c = !!o.geometry.attributes.color && !m.map && m.color.getHex() === 0xffffff;
-      o.material = c ? waxy({ vertexColors: true }) : m.map ? waxy({ map: m.map, normalMap: m.normalMap, normalScale: new T.Vector2(.9, .9), roughness: .36, clearcoat: store.s.settings.lite ? 0 : .6, clearcoatRoughness: .18, rim: .35 }) : waxy({ color: m.color, roughness: .34 });
+      o.material = c ? waxy({ vertexColors: true }) : m.map ? waxy({ map: m.map, normalMap: m.normalMap, normalScale: new T.Vector2(.9, .9), roughness: .36, clearcoat: lite() ? 0 : .6, clearcoatRoughness: .18, rim: .35 }) : waxy({ color: m.color, roughness: .34 });
       if (m.map) m.map.anisotropy = 4; });
     return g.scene;
   })().catch((e) => { cache.delete(name); throw e; }));
@@ -77,13 +81,13 @@ export function buildMolecule(m, { fill = false, hideH = false, carbon, scale = 
 }
 
 // ---- stage ----------------------------------------------------------------------------------------------------
-const SCENES = { models: () => import('./scenes-models.js'), proc: () => import('./scenes-proc.js'), body: () => import('./scenes-body.js'), chem: () => import('./scenes-chem.js'), games: () => import('./scenes-games.js') };
-const WHERE = { body: 'body', hero: 'body', organ: 'body', bone: 'body', mols: 'chem', path: 'chem', water: 'chem', viewer: 'chem', run: 'games', duel: 'games', fold: 'proc', hb: 'proc', blood: 'proc', chain: 'proc', atps: 'proc', membrane: 'proc', glycogen: 'proc', fatdrop: 'proc', beta: 'proc', dna: 'proc' };
+const SCENES = { models: () => import('./scenes-models.js'), proc: () => import('./scenes-proc.js'), body: () => import('./scenes-body.js'), tissue: () => import('./scenes-tissue.js'), props: () => import('./scenes-props.js'), chem: () => import('./scenes-chem.js'), games: () => import('./scenes-games.js') };
+const WHERE = { body: 'body', hero: 'body', organ: 'body', bone: 'body', atlas: 'body', nephron: 'tissue', villus: 'tissue', gutcell: 'tissue', lobule: 'tissue', islet: 'tissue', alveolus: 'tissue', synapse: 'tissue', nerve: 'tissue', sarcomere: 'tissue', prop: 'props', mols: 'chem', path: 'chem', water: 'chem', viewer: 'chem', run: 'games', duel: 'games', fold: 'proc', hb: 'proc', blood: 'proc', chain: 'proc', atps: 'proc', membrane: 'proc', glycogen: 'proc', fatdrop: 'proc', beta: 'proc', dna: 'proc' };
 
 export class Stage {
-  /** host: element to fill. opts: scrollThrough (vertical swipes scroll the page), padTop (pixels hidden by a bar), poster (picture shown until the first model is ready), centre (function giving where the middle of the scene sits, .5 is the middle of the box) */
+  /** host: element to fill. opts: scrollThrough (vertical swipes scroll the page), padTop (pixels hidden by a bar), poster (picture shown until the first model is ready), centre (function giving where the middle of the scene sits, .5 is the middle of the box), labelTop (function: no label above this height) */
   constructor(host, opts = {}) {
-    this.host = host; this.opts = opts; this.r = webgl(); this.t = 0; this.tweens = new Set(); this.labels = []; this.inset = 0; this.padTop = opts.padTop || 0; this.spin = 0; this.id = ''; this.token = 0; this.scale = 1;
+    this.host = host; this.opts = opts; this.r = webgl(); this.t = 0; this.tweens = new Set(); this.labels = []; this.inset = 0; this.padTop = opts.padTop || 0; this.spin = 0; this.id = ''; this.token = 0; this.scale = sharp;
     host.classList.add('stage'); this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); this.svg.setAttribute('class', 'leaders'); this.svg.setAttribute('aria-hidden', 'true');
     this.layer = h('div.labels'); this.busy = h('div.busy', { hidden: true }, h('i'), h('span', 'Loading model')); host.append(this.svg, this.layer, this.busy); if (opts.poster) { this.poster = h('img.poster', { src: opts.poster, alt: '' }); this.svg.before(this.poster); }
     if (!this.r) { host.classList.add('no-gl'); return; }
@@ -97,11 +101,16 @@ export class Stage {
     let dn = null; this.down = (e) => { dn = [e.clientX, e.clientY]; }; this.up = (e) => { if (dn && Math.hypot(e.clientX - dn[0], e.clientY - dn[1]) < 7) this.pick(e); dn = null; };
     this.r.domElement.addEventListener('pointerdown', this.down); this.r.domElement.addEventListener('pointerup', this.up);
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host); this.vis = true; this.io = new IntersectionObserver(([e]) => { this.vis = e.isIntersecting; }); this.io.observe(host);
-    this.resize(); this.last = performance.now(); this.slow = 0; const loop = (n) => { if (this.dead) return; this.raf = requestAnimationFrame(loop); if (!this.vis || document.hidden || this.paused) { this.last = n; return; } const dt = Math.min(.05, (n - this.last) / 1000); this.tune(n - this.last); this.last = n; this.step(dt); }; this.raf = requestAnimationFrame(loop);
+    this.resize(); this.last = performance.now(); this.slow = 0; const loop = (n) => { if (this.dead) return; this.raf = requestAnimationFrame(loop); if (!this.vis || document.hidden || this.paused) { this.last = n; return; } const dt = Math.max(0, Math.min(.05, (n - this.last) / 1000)); this.tune(n - this.last); this.last = n; this.step(dt); }; this.raf = requestAnimationFrame(loop);
   }
   paint() { const css = getComputedStyle(this.host), a = css.getPropertyValue('--stage-a').trim() || '#0e6a66', b = css.getPropertyValue('--stage-b').trim() || '#032224'; const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(32, 50, 4, 32, 64, 92); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, 64, 128); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; this.scene.background?.dispose?.(); this.scene.background = t; }
   resize() { const w = this.host.clientWidth, hh = this.host.clientHeight; if (!w || !hh || !this.r) return; this.w = w; this.hh = hh; const max = store.s.settings.lite ? 1 : Math.min(2, devicePixelRatio || 1), px = Math.sqrt(1.7e6 / (w * hh)); this.r.setPixelRatio(Math.max(.6, Math.min(max, px) * this.scale)); this.r.setSize(w, hh, false); this.cam.aspect = w / hh; const off = (this.inset - this.padTop * .8) / 2; this.cx = this.opts.centre?.() ?? .5; const dx = (.5 - this.cx) * w; off || dx ? this.cam.setViewOffset(w, hh, dx, off, w, hh) : this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); if (this.lastView) this.view(this.lastView, 0); if (this.act && !this.paused) { this.ctl.update(); this.r.render(this.scene, this.cam); } }
-  tune(ms) { if (ms > 60) return; this.slow = this.slow * .95 + (ms > 27 ? 1 : 0) * .05; if (this.slow > .8 && this.scale > .55) { this.scale *= .82; this.slow = 0; this.resize(); } }
+  /** Watches the time between two frames. Slow for a while: fewer pixels, and in the end lighter materials for the next scenes. Fast for a while: some pixels back. */
+  tune(ms) {
+    if (ms > 1000) return; const crawl = ms > 60; this.slow += ((ms > 27 ? 1 : 0) - this.slow) * (crawl ? .12 : .05); this.calm = ms < 20 ? (this.calm || 0) + 1 : 0;
+    if (this.calm > 240 && this.scale < 1 && (this.ups = this.ups || 0) < 2) { this.ups++; this.calm = 0; this.scale = sharp = Math.min(1, this.scale / .82); this.resize(); }
+    if (this.slow < .8) return; if (this.scale > .55) { sharp = this.scale *= crawl ? .7 : .82; this.slow = crawl ? .3 : 0; this.resize(); } else if (crawl && !weak) { weak = true; try { sessionStorage.weak3d = '1'; } catch { /* no storage here */ } }
+  }
   /** Advance and draw one frame. Tests call it directly with the loop paused. */
   step(dt) {
     this.t += dt;
@@ -128,16 +137,16 @@ export class Stage {
     if (!this.labels.length) return; const w = this.w, H = this.hh - this.inset, mid = w * (this.cx ?? .5), half = Math.min(w / 2 - 10, 305), cols = [[], []], pins = [];
     for (const l of this.labels) { const p = this.anchor(l.at), q = p.project(this.cam); l.x = (q.x + 1) / 2 * w; l.y = (1 - q.y) / 2 * this.hh; l.off = l.o.off || q.z > 1 || l.x < -40 || l.x > w + 40 || l.y < -30 || l.y > this.hh + 30; l.el.hidden = l.off; l.ln.style.display = l.off ? 'none' : ''; if (l.off) continue; if (l.o.pin) { l.ln.style.display = 'none'; pins.push(l); continue; } const s = l.o.side ?? (l.x < mid - (l.side === 1 ? 24 : -24) ? 0 : 1); l.side = s ? 1 : -1; cols[s].push(l); }
     if (pins.length) { const box = pins.map((l) => { const bw = l.el.offsetWidth, bh = l.el.offsetHeight; return { l, bw, bh, x: clamp(l.x - bw / 2, 6, Math.max(6, w - bw - 6)), y: clamp(l.y + (l.o.dy ?? 14), this.padTop || 4, this.hh - bh - 4) }; }).sort((a, b) => a.y - b.y); for (let i = 1; i < box.length; i++) for (let j = 0; j < i; j++) { const a = box[j], b = box[i]; if (b.x < a.x + a.bw + 4 && a.x < b.x + b.bw + 4 && b.y < a.y + a.bh + 3 && a.y < b.y + b.bh + 3) b.y = a.y + a.bh + 4; } for (const b of box) { const l = b.l; l.sy = l.sy == null || Math.abs(l.sy - b.y) > 120 ? b.y : lerp(l.sy, b.y, .3); l.el.style.transform = `translate(${Math.round(b.x)}px,${l.sy.toFixed(1)}px)`; } }
-    cols.forEach((c, s) => { c.sort((a, b) => a.y - b.y); let y = this.padTop || 10; const total = c.reduce((a, l) => a + l.el.offsetHeight + 7, 0); c.forEach((l, i) => { const hh = l.el.offsetHeight, rest = c.slice(i).reduce((a, k) => a + k.el.offsetHeight + 7, 0); l.ty = clamp(l.y - hh / 2, y, Math.max(y, H - 8 - rest)); y = l.ty + hh + 7; l.sy = l.sy == null || Math.abs(l.sy - l.ty) > 200 ? l.ty : lerp(l.sy, l.ty, .25); const bw = l.el.offsetWidth, x = s ? Math.min(w - 10, mid + half) - bw : Math.max(10, mid - half); l.el.style.transform = `translate(${x}px,${l.sy.toFixed(1)}px)`; const x0 = s ? x : x + bw, yy = l.sy + hh / 2, xm = lerp(x0, l.x, .35); l.pa.setAttribute('d', `M${x0} ${yy.toFixed(1)}L${xm.toFixed(1)} ${yy.toFixed(1)}L${l.x.toFixed(1)} ${l.y.toFixed(1)}`); l.ci.setAttribute('cx', l.x.toFixed(1)); l.ci.setAttribute('cy', l.y.toFixed(1)); }); });
+    cols.forEach((c, s) => { c.sort((a, b) => a.y - b.y); let y = this.opts.labelTop?.() ?? (this.padTop || 10); const total = c.reduce((a, l) => a + l.el.offsetHeight + 7, 0); c.forEach((l, i) => { const hh = l.el.offsetHeight, rest = c.slice(i).reduce((a, k) => a + k.el.offsetHeight + 7, 0); l.ty = clamp(l.y - hh / 2, y, Math.max(y, H - 8 - rest)); y = l.ty + hh + 7; l.sy = l.sy == null || Math.abs(l.sy - l.ty) > 200 ? l.ty : lerp(l.sy, l.ty, .25); const bw = l.el.offsetWidth, x = s ? Math.min(w - 10, mid + half) - bw : Math.max(10, mid - half); l.el.style.transform = `translate(${x}px,${l.sy.toFixed(1)}px)`; const x0 = s ? x : x + bw, yy = l.sy + hh / 2, xm = lerp(x0, l.x, .35); l.pa.setAttribute('d', `M${x0} ${yy.toFixed(1)}L${xm.toFixed(1)} ${yy.toFixed(1)}L${l.x.toFixed(1)} ${l.y.toFixed(1)}`); l.ci.setAttribute('cx', l.x.toFixed(1)); l.ci.setAttribute('cy', l.y.toFixed(1)); }); });
   }
 
   pick(e) {
     if (!this.r) return null; const b = this.r.domElement.getBoundingClientRect(), p = new T.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1), rc = new T.Raycaster(); rc.setFromCamera(p, this.cam);
-    const hit = rc.intersectObjects(this.world.children, true).find((x) => { let o = x.object; while (o) { if (!o.visible || o.userData.nopick) return false; o = o.parent; } return (x.object.material?.opacity ?? 1) > .3; });
-    if (!hit) { this.onpick?.(null); return null; } let o = hit.object; while (o && !o.name && o.parent !== this.world) o = o.parent; const info = { name: o?.name || '', object: hit.object, point: hit.point, id: hit.instanceId }; this.act?.pick?.(info); this.onpick?.(info); return info;
+    const hit = rc.intersectObjects(this.world.children, true).find((x) => { let o = x.object; while (o) { if (!o.visible || o.userData.nopick) return false; o = o.parent; } if (x.object.userData.part) return !!(x.part = x.object.userData.part(x)); return (x.object.material?.opacity ?? 1) > .3; });
+    if (!hit) { this.onpick?.(null); return null; } let o = hit.object; while (o && !o.name && o.parent !== this.world) o = o.parent; const info = { name: hit.part?.key || o?.name || '', part: hit.part, object: hit.object, point: hit.point, id: hit.instanceId }; this.act?.pick?.(info); this.onpick?.(info); return info;
   }
   /** Flash a node, used for right and wrong taps. */
-  flash(obj, color, d = .9) { obj?.traverse?.((o) => { if (!o.isMesh || !o.material.emissive) return; if (!o.userData.own) { o.material = this.own(o.material); o.userData.own = true; } o.material.emissive.set(color); this.tween(d, (k) => { o.material.emissiveIntensity = (1 - k) * .9; }); }); }
+  flash(obj, color, d = .9) { if (obj?.userData?.flash) return obj.userData.flash(color, d, this); obj?.traverse?.((o) => { if (!o.isMesh || !o.material.emissive) return; if (!o.userData.own) { o.material = this.own(o.material); o.userData.own = true; } o.material.emissive.set(color); this.tween(d, (k) => { o.material.emissiveIntensity = (1 - k) * .9; }); }); }
   own(m) { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return c; }
   /** Fade a node to an opacity (1 solid, 0 hidden). */
   fade(obj, a, d = .7) { obj.traverse((o) => { if (!o.isMesh || !('opacity' in o.material) || o.material.isShaderMaterial) return; if (!o.userData.own) { o.material = this.own(o.material); o.userData.own = true; } const m = o.material, a0 = o.visible ? m.opacity : 0; if (Math.abs(a0 - a) < .01) return; o.visible = true; m.transparent = true; this.tween(d, (k) => { m.opacity = lerp(a0, a, k); m.depthWrite = m.opacity > .55; if (k === 1) { o.visible = a > .01; m.transparent = a < .99; m.needsUpdate = true; } }); }); }

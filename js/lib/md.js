@@ -3,14 +3,16 @@ import { esc, chem } from './dom.js';
 export function inline(src, names = {}) {
   const keep = [];
   let s = esc(src).replace(/`([^`]+)`/g, (_, c) => { keep.push(`<code>${c}</code>`); return `\u0000${keep.length - 1}\u0000`; });
-  s = s.replace(/\[\[([a-z0-9]+)(?:\\?\|([^\]]+))?\]\]/g, (_, id, label) => { keep.push(`<button type="button" class="mol" data-mol="${id}">${chem(label || lower(names[id]) || id)}</button>`); return `\u0000${keep.length - 1}\u0000`; });
+  s = s.replace(/\[\[([a-z0-9]+)(?:\\?\|([^\]]+))?\]\]/g, (_, id, label, at, all) => { let t = label || lower(names[id]) || id; if (!label && /(^|[.!?]\s+)\*{0,2}$/.test(all.slice(0, at))) t = t[0].toUpperCase() + t.slice(1); keep.push(`<button type="button" class="mol" data-mol="${id}">${chem(t)}</button>`); return `\u0000${keep.length - 1}\u0000`; });
+  s = s.replace(/\{\{([^}|]+)(?:\|([^}]+))?\}\}/g, (_, t, k) => { keep.push(`<button type="button" class="word" data-word="${(k || t).toLowerCase()}">${chem(t)}</button>`); return `\u0000${keep.length - 1}\u0000`; });
   s = s.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
   s = chem(s).replace(/\*\*([^*]+?)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*\w])\*([^*\s](?:[^*]*?[^*\s])?)\*(?![*\w])/g, '$1<em>$2</em>');
   // bold that wraps single starred letters (mnemonics)
-  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => keep[+i]);
+  return s.replace(/\u0000(\d+)\u0000((?:<\/strong>)?)([,.;:!?)]*)/g, (_, i, b, e) => (e && keep[+i].startsWith('<button') ? `<span class="nb">${keep[+i]}${e}</span>${b}` : keep[+i] + b + e));
 }
 // Names stay capitalised only when they are initials (ATP, NAD+, UDP-glucose).
-const lower = (n) => (!n ? '' : /^[A-Z][a-z]/.test(n) ? n.replace(/ \([^)]*\)$/, '')[0].toLowerCase() + n.replace(/ \([^)]*\)$/, '').slice(1) : n);
+const FIRST = /^((?:(?:[\d,']+|[DLNSO]|cis|trans)-)*)([A-Z])(?=[a-z])/; // 11-cis-Retinal, L-Lactate, Glucose
+const lower = (n = '') => (FIRST.test(n) ? n.replace(/ \([^)]*\)$/, '').replace(FIRST, (_, a, b) => a + b.toLowerCase()) : n);
 const cells = (l) => l.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
 export function markdown(src, names) {
   const L = src.split('\n'), out = []; let i = 0;
@@ -40,4 +42,4 @@ export function markdown(src, names) {
   }
   return out.join('');
 }
-export const plain = (s) => s.replace(/\[\[([a-z0-9]+)(?:\\?\|([^\]]+))?\]\]/g, (_, a, b) => b || a).replace(/[*`#]/g, '').replace(/\|/g, ', ');
+export const plain = (s) => s.replace(/\{\{([^}|]+)(?:\|[^}]+)?\}\}/g, '$1').replace(/\[\[([a-z0-9]+)(?:\\?\|([^\]]+))?\]\]/g, (_, a, b) => b || a).replace(/[*`#]/g, '').replace(/\|/g, ', ');

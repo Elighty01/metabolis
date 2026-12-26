@@ -3,6 +3,7 @@ import { T, V, plastic, waxy, glow, ghostly, Beads, buildMolecule, loadModel } f
 import { clamp, lerp } from '../lib/dom.js';
 import { molecules } from '../lib/content.js';
 import { enzymeShape } from './scenes-chem.js';
+import { makeBody } from './tissue.js';
 
 export const GAP = 44, LANE = 2.15, LANES = ['#5f9dff', '#4fdc9c', '#ffc23d'];
 const PER = 14, LEN = 126, TINT = ['#e0344a', '#8aa4ff', '#a884ff', '#ff9a63', '#ffd45e', '#ff6f8f', '#5fc0ff', '#46d19a'];
@@ -48,9 +49,9 @@ async function run(kit) {
 /** Acid against base inside a vessel. act.k runs from -1 (all acid) to 1 (all base). */
 async function duel(kit) {
   const s = kit.s, N = 130, acid = new Beads(kit, N, .13, '#ffcf33'), base = new Beads(kit, N, .15, '#a98bff'), glass = kit.mesh(new T.CapsuleGeometry(1.06, 5.2, 12, 48), ghostly('#ffd9df', 1)), r = (i) => { const x = Math.sin(i * 57.31) * 43758.5; return x - Math.floor(x); }; glass.rotation.z = Math.PI / 2; glass.userData.nopick = true;
-  const org = async (name, x, k) => { const m = (await loadModel(name)).clone(true), b = new T.Box3().setFromObject(m), c = b.getCenter(V()), g = new T.Group(); m.position.sub(c); g.add(m); g.scale.setScalar(k / (b.getSize(V()).length() / 2)); g.position.set(x, 0, 0); g.traverse((o) => { o.name = name; }); kit.add(g); return g; };
-  const L = await org('lungs', -4.75, 1.3), K = await org('kidneys', 4.75, 1.2), act = { spin: 0, k: 0, kick: 0, view: { box: [6.1, 1.9], dir: [0, .12, 1] }, start() { s.label(L, 'Lungs: CO2, acid', { pin: 1, dy: 46 }); s.label(K, 'Kidneys: HCO3-, base', { pin: 1, dy: 46 }); } }; let k = 0;
-  act.tick = (t, dt) => { k = lerp(k, act.k, Math.min(1, dt * 3)); act.kick = Math.max(0, act.kick - dt * 1.6); const edge = -k * 3.1; for (let i = 0; i < N; i++) { const a = r(i) * 6.283 + t * .25, q = Math.sqrt(r(i + 40)) * .84, j = Math.sin(t * 2 + i * 7) * .05 * (1 + act.kick * 5), y = Math.cos(a) * q + j, z = Math.sin(a) * q; const u = (r(i + 80) + t * .012 * (1 + r(i + 3))) % 1; acid.set(i, lerp(-3.4, edge - .1 + act.kick * .3 * Math.sin(i), u), y, z, 1); base.set(i, lerp(3.4, edge + .1 + act.kick * .3 * Math.cos(i), u), y, z, 1); } L.scale.setScalar(L.userData.s0 ??= L.scale.x); L.rotation.y = Math.sin(t * .5) * .3; K.rotation.y = Math.sin(t * .5 + 1) * .3; };
+  const org = async (groups, c, x, k) => { const B = await makeBody(kit, ['organs']), g = new T.Group(); B.look((p) => (groups.includes(p.group) ? { solid: 1 } : {}), true); B.root.position.set(-c[0], -c[1], -c[2]); g.add(B.root); g.scale.setScalar(k); g.position.set(x, 0, 0); g.userData.B = B; return kit.add(g); };
+  const L = await org(['lungs', 'airway'], [0, 4.95, .15], -4.75, .88), K = await org(['kidneys'], [-.05, 3.09, -.17], 4.75, 1.32), act = { spin: 0, k: 0, kick: 0, view: { box: [6.1, 1.9], dir: [0, .12, 1] }, start() { s.label(L, 'Lungs: CO2, acid', { pin: 1, dy: 46 }); s.label(K, 'Kidneys: HCO3-, base', { pin: 1, dy: 46 }); } }; let k = 0;
+  act.tick = (t, dt) => { k = lerp(k, act.k, Math.min(1, dt * 3)); act.kick = Math.max(0, act.kick - dt * 1.6); const edge = -k * 3.1; for (let i = 0; i < N; i++) { const a = r(i) * 6.283 + t * .25, q = Math.sqrt(r(i + 40)) * .84, j = Math.sin(t * 2 + i * 7) * .05 * (1 + act.kick * 5), y = Math.cos(a) * q + j, z = Math.sin(a) * q; const u = (r(i + 80) + t * .012 * (1 + r(i + 3))) % 1; acid.set(i, lerp(-3.4, edge - .1 + act.kick * .3 * Math.sin(i), u), y, z, 1); base.set(i, lerp(3.4, edge + .1 + act.kick * .3 * Math.cos(i), u), y, z, 1); } L.userData.B.tick(t, dt); K.userData.B.tick(t, dt); L.rotation.y = Math.sin(t * .5) * .3; K.rotation.y = Math.sin(t * .5 + 1) * .3; }; act.end = () => { L.userData.B.end(); K.userData.B.end(); };
   return act;
 }
 export default { run, duel };

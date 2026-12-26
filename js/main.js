@@ -11,7 +11,7 @@ const learn = () => import('./views/learn.js'), lib = () => import('./views/libr
 const ROUTES = {
   home: [learn, 'homeView'], m: [learn, 'moduleView'], quiz: [learn, 'quizView'], sheet: [learn, 'sheetView'], daily: [learn, 'dailyView'], l: [() => import('./views/lesson.js'), 'lessonView'],
   lab: [lib, 'labView'], mol: [lib, 'molView'], path: [lib, 'pathView'], play: [play, 'playView'], game: [play, 'gameView'], room: [play, 'roomView'],
-  review: [() => import('./views/review.js'), 'reviewView'], me: [me, 'meView'], about: [me, 'aboutView'],
+  review: [() => import('./views/review.js'), 'reviewView'], me: [me, 'meView'], about: [me, 'aboutView'], body: [() => import('./views/body.js'), 'bodyView'], words: [() => import('./views/words.js'), 'wordsView'],
 };
 const app = $('#app'), scrolls = new Map(), trail = [];
 let view = null, token = 0, cur = null;
@@ -47,4 +47,9 @@ try {
 } catch (e) { console.error(e); fill(app, h('div.wrap.narrow', { style: { padding: '70px 18px' } }, h('h1', `${SITE.name} could not start`), h('p', 'The course files did not load. Check your connection, then try again.'), h('button.btn.go', { type: 'button', onclick: () => location.reload() }, 'Try again'))); }
 // On an ordinary web host the whole course can be kept for offline use. Inside Claude the host does its own caching.
 if (!inClaude) document.head.append(h('link', { rel: 'manifest', href: 'manifest.webmanifest' }), h('link', { rel: 'apple-touch-icon', href: 'icons/apple-touch-icon.png' }));
-if (!inClaude && 'serviceWorker' in navigator && location.protocol === 'https:' && !window.__noSW) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!inClaude && 'serviceWorker' in navigator && (location.protocol === 'https:' || window.__sw) && !window.__noSW) {
+  const sw = navigator.serviceWorker; let busy = false; addEventListener('pointerdown', () => { busy = true; }, { once: true, capture: true });
+  sw.addEventListener('message', ({ data: d }) => { if (!d?.renewed) return; if (busy) toast('The course has been renewed. Open it again to see everything new'); else location.reload(); });
+  const ask = () => sw.controller?.postMessage('check'); sw.addEventListener('controllerchange', ask);
+  sw.register('sw.js').then((r) => { ask(); return r.update(); }).catch(() => {}); // update(): browsers may otherwise look for a new version much later
+}

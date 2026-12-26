@@ -25,11 +25,12 @@ for line in M.strip().split('\n'):
     fc=re.sub(r'[+-]\d*$','',f)
     if chg:
         h=int((re.search(r'H(\d*)(?![a-z])',fc) or [0,'0'])[1] or 1)-chg; fc=re.sub(r'H\d*(?![a-z])',f'H{h}' if h!=1 else 'H',fc)
-    if id_ in('nad','tpp') : fc=form if abs(chg)<=1 else fc
+    if id_ in('nad','tpp','ach') : fc=form if abs(chg)<=1 else fc
     if fc!=form: bad.append((id_,'got',f,'neutral',fc,'expected',form))
     un=[c for c in Chem.FindMolChiralCenters(m,includeUnassigned=True,useLegacyImplementation=False) if c[1]=='?']
-    if un and id_ not in('tag','warfarin'): bad.append((id_,'unassigned stereo',un))
+    if un and id_ not in('tag','warfarin','primaquine'): bad.append((id_,'unassigned stereo',un))
     q=m if grp=='small' and id_!='nh4' and id_!='hco3' else ionise(m)
+    if id_=='ach': q=m
     if id_=='nh4': q=Chem.MolFromSmiles('[NH4+]')
     if id_=='cyanide': q=Chem.MolFromSmiles('[C-]#N')
     h=Chem.AddHs(q); ps=AllChem.ETKDGv3(); ps.randomSeed=7; ps.useRandomCoords=True

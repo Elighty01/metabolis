@@ -156,4 +156,33 @@ co|Carbon monoxide|CO|small|[C-]#[O+]|Binds haemoglobin more than 200 times as t
 cyanide|Cyanide|CHN|small|C#N|Locks Complex IV, so cells suffocate in plenty of oxygen.
 nh4|Ammonia|H3N|small|N|Toxic to the brain, so the liver never lets it linger.
 h2o2|Hydrogen peroxide|H2O2|small|OO|Harmless in the hands of catalase, dangerous without it.
+glycerol|Glycerol|C3H8O3|sugar|C(C(CO)O)O|The small backbone of fat. The liver can build glucose from it.
+gal1p|Galactose 1-phosphate|C6H13O9P|sugar|C([C@@H]1[C@@H]([C@@H]([C@H]([C@H](O1)OP(=O)(O)O)O)O)O)O|Piles up in classic galactosaemia and starves the liver of phosphate.
+f1p|Fructose 1-phosphate|C6H13O9P|sugar|C([C@@H]1[C@H]([C@@H]([C@](O1)(COP(=O)(O)O)O)O)O)O|Piles up in hereditary fructose intolerance and traps the cell's phosphate.
+galactitol|Galactitol|C6H14O6|sugar|C([C@H]([C@@H]([C@@H]([C@H](CO)O)O)O)O)O|Made from spare galactose. It cannot leave the lens, draws in water and clouds the eye.
+malonylcoa|Malonyl-CoA|C24H38N7O19P3S|energy|C(C(=O)O)C(=O)SCCNC(=O)CCNC(=O)[C@@H](C(C)(C)COP(=O)(O)OP(=O)(O)OC[C@@H]1[C@H]([C@H]([C@@H](O1)N2C=NC3=C(N=CN=C32)N)O)OP(=O)(O)O)O|The first brick of new fat. It also locks the door through which old fat goes to be burned.
+hmgcoa|HMG-CoA|C27H44N7O20P3S|lipid|C[C@](CC(=O)O)(CC(=O)SCCNC(=O)CCNC(=O)[C@@H](C(C)(C)COP(=O)(O)OP(=O)(O)OC[C@@H]1[C@H]([C@H]([C@@H](O1)N2C=NC3=C(N=CN=C32)N)O)OP(=O)(O)O)O)O|A crossroads: one road leads to cholesterol, the other to ketones.
+hg2|2-Hydroxyglutarate|C5H8O5|energy|C(CC(=O)O)[C@H](C(=O)O)O|Made by a changed isocitrate dehydrogenase in some tumours. It keeps cells from growing up.
+fluoroacetate|Fluoroacetate|C2H3FO2|drug|C(C(=O)O)F|The poison of the gifblaar leaf. Harmless until the cell itself turns it into fluorocitrate.
+fluorocitrate|Fluorocitrate|C6H7FO7|drug|O=C(O)C[C@@](O)(C(=O)O)[C@@H](F)C(=O)O|Jams aconitase, the second enzyme of the TCA cycle.
+glucer|Glucocerebroside|C40H77NO8|lipid|CCCCCCCCCCCCCCCC(=O)N[C@@H](CO[C@H]1[C@@H]([C@H]([C@@H]([C@H](O1)CO)O)O)O)[C@@H](/C=C/CCCCCCCCCCCCC)O|A fat with a sugar on it. It fills the scavenger cells in Gaucher disease.
+mma|Methylmalonic acid|C4H6O4|nitrogen|CC(C(=O)O)C(=O)O|Rises when vitamin B12 is short, but not when folate is. That tells the two apart.
+benzoate|Benzoic acid|C7H6O2|drug|C1=CC=C(C=C1)C(=O)O|Picks up glycine and carries its nitrogen out in the urine. It helps when the urea cycle fails.
+hippurate|Hippuric acid|C9H9NO3|nitrogen|C1=CC=C(C=C1)C(=O)NCC(=O)O|Benzoate with a glycine on its back: nitrogen leaving by the side door.
+bh4|Tetrahydrobiopterin|C9H15N5O3|vitamin|C[C@@H]([C@@H]([C@H]1CNC2=C(N1)C(=O)NC(=N2)N)O)O|The helper that puts an OH on phenylalanine, tyrosine and tryptophan.
+orotate|Orotic acid|C5H4N2O4|nucleotide|C1=C(NC(=O)NC1=O)C(=O)O|A half-finished pyrimidine. High in the urine when carbamoyl phosphate overflows.
+dado|Deoxyadenosine|C10H13N5O3|nucleotide|C1[C@@H]([C@H](O[C@H]1N2C=NC3=C(N=CN=C32)N)CO)O|Poisons young lymphocytes when adenosine deaminase is missing.
+azt|Zidovudine (AZT)|C10H13N5O4|drug|CC1=CN(C(=O)NC1=O)[C@H]2C[C@@H]([C@H](O2)CO)N=[N+]=[N-]|A thymidine with no place to add the next letter. It stops HIV from copying itself.
+mp6|6-Mercaptopurine|C5H4N4S|drug|C1=NC2=C(N1)C(=S)N=CN2|A false purine against leukaemia. Allopurinol slows its removal, so the dose must be cut.
+hydroxyurea|Hydroxyurea|CH4N2O2|drug|C(=O)(N)NO|Makes the body produce more fetal haemoglobin, which protects in sickle cell disease.
+imatinib|Imatinib|C29H31N7O|drug|CC1=C(C=C(C=C1)NC(=O)C2=CC=C(C=C2)CN3CCN(CC3)C)NC4=NC=CC(=N4)C5=CN=CC=C5|Sits where ATP should sit in one runaway enzyme, and turned a deadly leukaemia into a treatable one.
+primaquine|Primaquine|C15H21N3O|drug|CC(CCCN)NC1=C2C(=CC(=C1)OC)C=CC=N2|Clears malaria sleeping in the liver. Test for G6PD deficiency first.
+menthol|Menthol|C10H20O|drug|C[C@@H]1CC[C@H]([C@@H](C1)O)C(C)C|The cool smell of mint and of many balms. Keep it away from newborns who may lack G6PD.
+dicoumarol|Dicoumarol|C19H12O6|drug|C1=CC=C2C(=C1)C(=C(C(=O)O2)CC3=C(C4=CC=CC=C4OC3=O)O)O|Formed in mouldy sweet clover. It bled cattle to death and led to warfarin.
+aflatoxin|Aflatoxin B1|C17H12O6|drug|COC1=C2C3=C(C(=O)CC3)C(=O)OC2=C4[C@@H]5C=CO[C@@H]5OC4=C1|Made by mould on damp maize and groundnuts. It harms the liver and changes a letter in p53.
+hypoglycin|Hypoglycin A|C7H11NO2|drug|C=C1C[C@@H]1C[C@@H](C(=O)O)N|The poison of unripe ackee fruit. It stops the burning of fat, and blood sugar crashes.
+methanol|Methanol|CH4O|drug|CO|Wood alcohol. The liver turns it into formic acid, which blinds.
+formate|Formic acid|CH2O2|small|C(=O)O|What methanol becomes in the liver. It blocks Complex IV and poisons the nerve of the eye.
+ach|Acetylcholine|C7H16NO2|signal|CC(=O)OCC[N+](C)(C)C|Tells muscles to contract and the heart to slow. An enzyme clears it within a thousandth of a second.
+no|Nitric oxide|NO|signal|[N]=O|A gas that lives for seconds and tells blood vessels to relax.
 '''

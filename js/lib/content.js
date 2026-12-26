@@ -1,5 +1,5 @@
 // Loads the course map, lessons, pathways, cases and molecules, each once.
-import { parseLesson } from './doc.js';
+import { parseLesson } from './doc.js'; import { inClaude } from './caps.js';
 const memo = {}; const get = (k, f) => (memo[k] ??= f().catch((e) => { delete memo[k]; throw e; }));
 const json = (u) => get(u, async () => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); });
 const text = (u) => get(u, async () => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.text(); });
@@ -16,8 +16,13 @@ export const lessonMeta = (key) => index.lessons.find((l) => l.key === key);
 export const lesson = (key) => get('L' + key, async () => parseLesson(await text(`content/${key}.md`)));
 export const quizBank = (id) => get('Q' + id, async () => parseLesson(await text(`content/${id}/quiz.md`)).nodes.filter((n) => n.t === 'question'));
 export const pathways = () => json('content/pathways.json');
+export const spriteList = () => json('content/sprites.json');
+export const words = () => json('content/words.json');
+export const anatomy = () => json('content/body.json');
 export const cases = () => json('content/cases.json');
-export const molecules = () => get('mols', async () => { const L = await json('assets/data/molecules.json'), M = new Map(L.map((m) => [m.id, m])); for (const m of L) molNames[m.id] = m.n; return M; });
+// A saved copy from before the course grew must not be used: the question mark makes the address a new one.
+const held = !inClaude && !!navigator.serviceWorker?.controller;
+export const molecules = () => get('mols', async () => { const L = await json('assets/data/molecules.json' + (held ? '?2' : '')), M = new Map(L.map((m) => [m.id, m])); for (const m of L) molNames[m.id] = m.n; return M; });
 export const motion = () => json('assets/data/protein-motion.json');
 /** Every question of a module: the quiz bank plus the ones inside its lessons that need no 3D model. */
 export async function moduleQuestions(id) {
