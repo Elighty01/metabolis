@@ -1,11 +1,11 @@
 // The study table: one 3D model that a whole room looks at. Whoever leads chooses the model and turns it, and the others follow.
 // Everyone can point: a tap on the model leaves a named light for all to see.
 //   g = { s scene, a argument, c cue, v [camera, target], q poll }   P = { p [x, y, z], k tap count, v vote }
-import { h, icon, chem, toast, fill } from '../lib/dom.js';
+import { h, icon, chem, fill } from '../lib/dom.js';
 import { molecules, pathways, molNames } from '../lib/content.js';
 import { sfx } from '../lib/sfx.js';
 import { Stage, webgl, T, V, glow } from '../three/engine.js';
-import { num, sid, face } from '../games/ui.js';
+import { num } from '../games/shell.js';
 
 export const MODELS = [
   ['The body', 'body', '', [['flow:fed', 'After a meal'], ['flow:fast', 'Overnight'], ['flow:starve', 'Starving'], ['flow:cori', 'Cori cycle'], ['flow:ketones', 'Ketones'], ['flow:dka', 'Ketoacidosis'], ['flow:bicarb', 'Acid and base'], ['flow:iron', 'Iron']]],

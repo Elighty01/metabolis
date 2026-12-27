@@ -7,7 +7,7 @@ A woman with long-standing asthma is exhausted after hours of wheezing. PCO2 was
 ? In a severe attack a patient breathes fast and PCO2 should be low. A "normal" value means that the muscles are failing. A quiet chest and a calm patient can be the last warning.
 %% end
 %% question qz-water2 | choice
-A man took a large number of aspirin tablets. pH 7.42, PCO2 20 mmHg, HCO3- 12 mmol/L, anion gap 22. What is going on?
+A man took a large number of aspirin tablets. pH 7.40, PCO2 20 mmHg, HCO3- 12 mmol/L, anion gap 22. What is going on?
 - Nothing, because the pH is normal
 - Pure metabolic acidosis with perfect compensation
 + Respiratory alkalosis and metabolic acidosis together

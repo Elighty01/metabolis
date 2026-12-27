@@ -1,55 +1,70 @@
-// Enzyme Run. Every racer runs the same track of enzyme gates, made from one seed. Each device moves its own molecule and
-// publishes only how far it has got: P = { s step, d part of the way to the next gate, x lane position, f finish time, w wrong gates }.
-import { h, icon, rng, shuffle, chem, clamp, soft, fill } from '../lib/dom.js';
-import { pathways, molecules, molNames } from '../lib/content.js';
+// Pathway Builder. One molecule must become the next, and the player picks the enzyme that can do it. Endings of names are the clue:
+// a kinase moves a phosphate, a dehydrogenase takes hydrogen off. content/enzymes.json says in plain words what every enzyme does and what
+// has to happen at every step, so a wrong pick is always answered with what that enzyme really does.
+import { h, fill, icon, chem, shuffle, soft, clamp } from '../lib/dom.js';
+import { pathways, molecules, molNames, enzymes } from '../lib/content.js';
 import { sfx } from '../lib/sfx.js';
-import { Stage, webgl } from '../three/engine.js';
-import { countdown, results, sid, num, clock } from './ui.js';
+import { Stage } from '../three/engine.js';
+import { arcade, in3d } from './shell.js';
 
-const G = 44, L = 2.15, WAIT = 22000;
-export const options = async () => { const P = await pathways(); return [{ k: 'p', label: 'Pathway', all: [['mix', 'A mix of everything'], ...Object.entries(P).map(([k, p]) => [k, p.title])], v: 'glycolysis' }, { k: 'pace', label: 'Pace', all: [['slow', 'Learning'], ['fast', 'Racing']], v: 'slow' }]; };
+const SAME = [['Hexokinase', 'Glucokinase or hexokinase'], ['Aldolase', 'Aldolase B'], ['HMG-CoA synthase', 'HMG-CoA synthase (cytosolic)'], ['Methyltransferases', 'Phenylethanolamine N-methyltransferase', 'Methionine synthase']]; // two names that would both be right
+const VAGUE = /^(About|Nine|Two |Kinases|Gut|Spontaneous|Deaminase|MRP2)/; // names that only make sense in their own pathway
+const FULL = [0, 5, 3, 2], FADE = [0, 16, 13, 10]; // seconds with the full bonus for speed, and seconds until it is gone
+export const how = [
+  [() => h('span.mini-step', h('i.a'), h('b', '?'), h('i.b')), 'One molecule must become the next. You read what has to happen, for example “put on a phosphate”.'],
+  [() => h('span.mini-names', h('b', 'hexo', h('u', 'kinase')), h('b', 'eno', h('u', 'lase')), h('b', 'aldo', h('u', 'lase'))), 'Pick the enzyme that does it. The end of a name is the clue: a <b>kinase</b> moves a phosphate.'],
+  ['glycogen', 'Right at the first try gives the most, and speed adds more. After a mistake you may try once more.'],
+];
+export const options = async () => { const E = await enzymes(); return [{ k: 'p', label: 'Pathway', all: [['', 'Surprise me'], ...E.tracks.map(([id, t]) => [id, t])], v: '' }]; };
+/** The round that contains a pathway, for links that name one. */
+export const trackOf = async (id) => (await enzymes()).tracks.find((t) => t[0] === id || t[2].includes(id))?.[0] || '';
+
+/** The questions of one round. Everybody with the same dice gets the same ones. */
+export function build(E, P, track, lv, rnd) {
+  const steps = track[2].flatMap((p) => P[p].steps.map((s, k) => ({ p, k, a: s[0], e: s[1], b: s[2], d: s[3], clue: E.clue[p][k] }))), uniq = (L) => [...new Set(L)], kind = (e) => E.rules.findIndex(([r]) => new RegExp(r, 'i').test(e)), all = uniq(Object.values(P).flatMap((p) => p.steps.map((s) => s[1]))).filter((e) => !VAGUE.test(e));
+  return steps.map((q) => {
+    const can = (e) => e !== q.e && !SAME.some((g) => g.includes(e) && g.includes(q.e)), near = shuffle(uniq(P[q.p].steps.map((s) => s[1])).filter(can), rnd), rest = shuffle(uniq(steps.map((s) => s.e)).filter((e) => can(e) && !near.includes(e) && !VAGUE.test(e)), rnd), far = shuffle(all.filter((e) => can(e) && !near.includes(e) && !rest.includes(e)), rnd), mine = kind(q.e), pick = [];
+    const take = (L, n, ok) => { for (const e of L) { if (pick.length >= n) return; if (!pick.includes(e) && ok(e)) pick.push(e); } };
+    if (lv === 1) { const other = (e) => kind(e) !== mine && !pick.some((x) => kind(x) === kind(e)); for (const L of [near, rest, far]) take(L, 2, other); } else if (lv === 2) for (const L of [near, rest, far]) take(L, 2, () => true); else { const twin = (e) => mine >= 0 && kind(e) === mine; take([...near, ...rest, ...far], 2, twin); for (const L of [near, rest, far]) take(L, 3, () => true); }
+    return { ...q, rule: E.rules[mine]?.[1] || '', opt: shuffle([q.e, ...pick], rnd) };
+  });
+}
 
 export function mount(host, room, o, api) {
-  const el = h('div.game.run'), stageHost = h('div.gstage', { 'data-c': 'magenta' }), you = h('div.you'), track = h('div.track'), lanes = h('div.lanes'), msg = h('div.rmsg', { 'aria-live': 'polite', hidden: true }); el.append(stageHost, h('div.rhud', you, track), msg, lanes); host.append(el);
-  let stage, act, S = [], dead = false, going = false, step = 0, lane = 1, v = 0, gate = null, gates = 0, streak = 0, wrong = 0, t0 = 0, done = 0, slow = 0, boost = 0, pub = 0, ended = false, points = 0; const me = room.me, base = o.pace === 'fast' ? 12.5 : 8.4;
-  const low = (n) => (/^[A-Z][a-z]/.test(n) ? n[0].toLowerCase() + n.slice(1) : n), nm = (id) => molNames[id] || id;
-  const steer = (n) => { lane = clamp(n, 0, 2); if (act) act.x = (lane - 1) * L; [...lanes.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === lane))); };
-  const key = (e) => { if (e.key === 'ArrowLeft' || e.key === 'a') steer(lane - 1); else if (e.key === 'ArrowRight' || e.key === 'd') steer(lane + 1); else return; sfx.tick(); e.preventDefault(); }; let x0 = null; const dn = (e) => { x0 = e.clientX; }, mv = (e) => { if (x0 == null) return; const d = e.clientX - x0; if (Math.abs(d) > 34) { steer(lane + Math.sign(d)); sfx.tick(); x0 = e.clientX; } }, up = (e) => { if (x0 != null && Math.abs(e.clientX - x0) < 8) { const b = stageHost.getBoundingClientRect(); steer(Math.floor(((e.clientX - b.left) / b.width) * 3)); } x0 = null; };
-  addEventListener('keydown', key); stageHost.addEventListener('pointerdown', dn); stageHost.addEventListener('pointermove', mv); stageHost.addEventListener('pointerup', up);
-
-  function newGate() {
-    const s = S[step], r = rng((o.seed || 1) * 7919 + gates * 131 + step), pool = [...new Set(S.map((x) => x[1]).concat(s.near))].filter((e) => e !== s[1]), opt = shuffle([s[1], ...shuffle(pool, r).slice(0, 2)], r), at = act.D + G + (gates ? 0 : 14); gate = { at, opt, right: opt.indexOf(s[1]) }; gates++; act.gate(at);
-    const cl = Math.floor(r() * 3); for (let k = 0; k < 3; k++) act.coin.push({ at: at - G * (.62 - k * .075), l: cl }); act.coin = act.coin.filter((c) => c.at > act.D - 9).slice(-15);
-    fill(lanes, ...opt.map((e, i) => h('button.lane.l' + i, { type: 'button', 'aria-pressed': String(i === lane), onclick: () => { steer(i); sfx.tick(); } }, soft(e)))); fill(you, h('div', h('small', `Step ${step + 1} of ${S.length}`), h('b', { html: chem(nm(s[0])) })), icon('next', 20), h('div', h('small', 'must become'), h('b', { html: chem(low(nm(s[2]))) })));
+  let c, E, P, track, Q = [], q, i = -1, stage, act = null, where = '', tries = 0, t0 = 0, open = false, first = 0, run = 0, top = 0, next = 0, missed = [], raf = 0; const st = h('div.gstage'), card = h('div.pq', { 'aria-live': 'polite' }), opt = h('div.popt'), bar = h('i'), fuse = h('div.pbar', bar);
+  const nm = (id) => (molNames[id] || id).replace(/ \(.*\)/, ''), low = (n) => (/^[A-Z][a-z]/.test(n) ? n[0].toLowerCase() + n.slice(1) : n), cap1 = (t) => t[0].toUpperCase() + t.slice(1), does = (e) => `<b>${chem(e)}</b> ${chem(E.does[e])}`;
+  const show = async (p) => { if (!stage || where === p) return; where = p; act = await stage.show('path', p); if (!act) where = ''; else if (!c.dead) act.start = () => {}; };
+  const head = (x) => h('div.pmol', h('b', { html: chem(nm(x.a)) }), icon('next', 20), h('b', { html: chem(low(nm(x.b))) }));
+  function ask(x, clue) { q = x; tries = 0; open = true; fill(card, head(x), h('p', clue ? { html: chem(x.clue) } : 'Which enzyme does this?')); fill(opt, x.opt.map((e) => h('button.pen', { type: 'button', 'data-e': e, onclick: (ev) => pick(e, ev.currentTarget) }, h('span', { html: chem(soft(e)) })))); }
+  async function step() { clearTimeout(next); i++; if (i >= Q.length) return c.finish(); const x = Q[i]; c.hud.label(`${i + 1} of ${Q.length}`); if (where !== x.p) { fill(opt); fill(card, h('div.pmol', h('b', P[x.p].title)), h('p', P[x.p].place)); await show(x.p); if (c.dead) return; } act?.quiz(x.k, false, c.lv === 1); ask(x, c.lv === 1); fuse.hidden = false; t0 = c.now(); }
+  const speed = () => 1 - clamp(((c.now() - t0) / 1000 - FULL[c.lv]) / FADE[c.lv], 0, 1);
+  function done(ok, text) {
+    open = false; fuse.hidden = true; act?.quiz(q.k, true); c.progress((i + 1) / Q.length); for (const b of opt.children) { b.disabled = true; b.classList.toggle('ok', b.dataset.e === q.e); } const note = (q.d.note || '').split('. ').slice(0, 2).join('. ').replace(/([^.])$/, '$1.'); fill(card, head(q), h('p', { html: text || `${does(q.e)}.` }), note ? h('p.pnote', { html: chem(note) }) : null);
+    const b = h('button.btn.go.full.pnext', { type: 'button', onclick: () => { b.disabled = true; step(); } }, i + 1 < Q.length ? 'Next step' : 'See the result'); fill(opt, h('div.pen.ok.solo', h('span', { html: chem(soft(q.e)) })), b); if (ok) { const ms = clamp(2600 + note.length * 40, 3200, 9000); b.style.setProperty('--t', ms / 1000 + 's'); b.classList.add('auto'); next = setTimeout(step, ms); }
   }
-  const say = (t, bad) => { msg.hidden = false; msg.className = 'rmsg' + (bad ? ' bad' : ''); msg.innerHTML = t; clearTimeout(say.t); say.t = setTimeout(() => { msg.hidden = true; }, bad ? 2600 : 1100); };
-  function frame(dt) {
-    if (dead) return; if (!going) { act.D += dt * 3; return; } const now = performance.now(); if (done) { v += (base * .5 - v) * dt; act.D += v * dt; return publish(now); }
-    slow = Math.max(0, slow - dt); boost = Math.max(0, boost - dt); const goal = slow ? base * .32 : base * (1 + Math.min(6, streak) * .075) * (boost ? 1.16 : 1); v += (goal - v) * Math.min(1, dt * (slow ? 9 : 2.2)); act.D += v * dt;
-    for (const c of act.coin) if (!c.got && act.D > c.at - .6 && act.D < c.at + .8 && c.l === lane) { c.got = 1; boost = 1; points += 5; sfx.coin(); }
-    if (gate && act.D >= gate.at - .4) { const ok = lane === gate.right, s = S[step]; act.hit(gate.at, lane, ok);
-      if (ok) { step++; streak++; points += 50 + Math.min(6, streak) * 10; sfx.ok(); if (step >= S.length) { done = now - t0; act.player(s[2]); say(`Finished in ${clock(done)}`); sfx.win(); gate = null; fill(lanes, h('p', 'Finished. Waiting for the others.')); publish(now, true); return; } act.player(s[2]); say(streak > 2 ? `${streak} in a row` : pick(['Yes', 'Right', 'Good'])); }
-      else { wrong++; streak = 0; slow = 1.25; sfx.hit(); say(`${chem(nm(s[0]))} needs <b>${s[1]}</b>${s[3].note ? '. ' + chem(s[3].note.split('. ')[0]) + '.' : ''}`, true); }
-      newGate(); }
-    publish(now);
+  function pick(e, b) {
+    if (!open || b.disabled) return; if (e === q.e) { sfx.note(run); const k = tries ? .3 : .7 + .3 * speed(); if (!tries) { first++; run++; top = Math.max(top, run); } c.streak(run); c.add((c.cap / Q.length) * k, b); return done(true); }
+    tries++; run = 0; c.streak(0); sfx.bad(); navigator.vibrate?.(60); b.disabled = true; b.classList.add('bad'); if (tries === 1) missed.push(q); if (tries >= 2) return done(false, `It was <b>${chem(q.e)}</b>. It ${chem(E.does[q.e])}.`);
+    fill(card, head(q), h('p', { html: `${does(e)}. That is not what we need.` }), h('p.pnote', { html: q.rule && c.lv < 3 ? `Hint: ${chem(q.rule)}` : 'One more try.' }));
   }
-  const pick = (a) => a[(Math.random() * a.length) | 0];
-  function publish(now, force) { if (!force && now - pub < 140) return; pub = now; room.setP({ s: step, d: gate ? +clamp(1 - (gate.at - act.D) / G, 0, 1).toFixed(3) : 0, x: +act.x.toFixed(2), f: Math.round(done), w: wrong, r: 1 }); }
-  const prog = (P) => (P.f ? S.length : clamp(num(P.s, 0, 99) + num(P.d, 0, 1), 0, S.length)), rank = () => room.players().filter((p) => p.me || p.P.r).sort((a, b) => (a.P.f && b.P.f ? a.P.f - b.P.f : a.P.f ? -1 : b.P.f ? 1 : prog(b.P) - prog(a.P)));
-  function others() { if (!act || !going) return; const mine = done ? S.length : step + (gate ? clamp(1 - (gate.at - act.D) / G, 0, 1) : 0), R = rank(); act.others(R.filter((p) => !p.me && !p.P.f).slice(0, 7).map((p) => ({ id: p.id, name: p.n, av: p.a, ahead: (prog(p.P) - mine) * G, x: num(p.P.x, -L, L) }))); fill(track, h('b', ord(R.findIndex((p) => p.me) + 1)), h('div', R.slice(0, 8).reverse().map((p) => h('i' + (p.me ? '.me' : '.c' + (p.a % 8)), { style: { left: (prog(p.P) / S.length) * 100 + '%' } })))); }
-  const ord = (n) => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
+  const tick = () => { raf = requestAnimationFrame(tick); if (!open || fuse.hidden) return; const k = tries ? 0 : speed(); bar.style.transform = `scaleX(${k})`; if (c.lv === 3 && !tries && k <= 0) { tries = 2; run = 0; c.streak(0); sfx.bad(); missed.push(q); done(false, `Time is up. It was <b>${chem(q.e)}</b>. It ${chem(E.does[q.e])}.`); } };
 
-  // ---- the leader starts the race and calls the end; bots run on the leader's device
-  let first = 0, at = 0; const skill = [.86, .72, .6]; const ai = room.bots.map((b, i) => ({ b, s: 0, d: -.3, f: 0, w: 0, x: 0, sl: 0, k: skill[i] ?? .7 }));
-  const lead = setInterval(() => { if (dead) return; if (!room.isHost) { first = at = 0; return; } const g = room.state.g || {}, now = performance.now(); if (!g.ph) { room.setState({ g: { ph: 'ready' } }); return; } if (g.ph === 'ready' && S.length && (act || !webgl())) { at ||= now; if (now - at > 3300) room.setState({ g: { ph: 'go' } }); }
-    if (g.ph !== 'go') return; if (going) for (const a of ai) { if (a.f) continue; a.sl = Math.max(0, a.sl - .2); a.d += (.2 * (a.sl ? base * .32 : base * (1.02 + a.k * .12))) / G; if (a.d >= 1) { a.d = 0; if (Math.random() < a.k) { a.s++; if (a.s >= S.length) a.f = now - t0; } else { a.w++; a.sl = 1.2; } a.x = (((Math.random() * 3) | 0) - 1) * L; } room.bot(a.b.id, { s: a.s, d: +Math.max(0, a.d).toFixed(3), x: a.x, f: Math.round(a.f), w: a.w, r: 1 }); }
-    const R = rank(), fin = R.filter((p) => p.P.f); if (fin.length && !first) first = now; const people = R.filter((p) => !p.bot); if (fin.length && (people.every((p) => p.P.f) || now - first > WAIT)) room.setState({ g: { ph: 'end', r: R.slice(0, 24).map((p) => [sid(p.id), p.P.f || 0, num(p.P.w, 0, 99), num(p.P.s, 0, 99)]) } });
-  }, 200);
-  let shown = ''; const onState = async () => { const g = room.state.g || {}; if (!act || g.ph === shown) return; if (g.ph === 'ready') { shown = 'ready'; return countdown(el, 3); } if (g.ph === 'go') { shown = 'go'; going = true; t0 = performance.now(); if (!gate) newGate(); } if (g.ph === 'end' && !ended) { ended = true; shown = 'end'; const R = (g.r || []).map(([id, f, w, s]) => { const p = room.players().find((x) => sid(x.id) === id); return p && { n: p.n, a: p.a, me: p.me, score: f ? clock(f) : `${s} steps`, detail: w ? `${w} wrong` : 'No mistakes' }; }).filter(Boolean), mine = R.findIndex((r) => r.me); setTimeout(() => !dead && results(el, room, api, { id: 'run', title: mine === 0 ? 'First across the line' : 'Race over', sub: done ? `${S.length} steps in ${clock(done)}, ${wrong ? wrong + ' wrong' : 'without a mistake'}.` : 'Time ran out. Learn the order, then try again.', rows: R, score: done ? Math.max(50, Math.round(points + 1500 - done / 60 - wrong * 60)) : points, win: mine === 0 && !!done, extra: h('p', h('a', { href: o.p && o.p !== 'mix' ? '#path-' + o.p : '#path' }, 'Walk this pathway slowly in 3D')) }), done ? 900 : 200); } };
-  const offs = [room.onState(onState), room.onPeers(() => {})], gi = setInterval(others, 180);
-  (async () => {
-    const [P] = await Promise.all([pathways(), molecules()]), one = P[o.p]; if (one) { S = one.steps.map((s) => [...s]); while (S.length < 9) S = S.concat(one.steps.map((s) => [...s])); S = S.slice(0, 12); S.forEach((s) => { s.near = one.steps.length < 4 ? Object.values(P).filter((p) => p.course === one.course).flatMap((p) => p.steps.map((x) => x[1])) : []; }); } else { const r = rng(o.seed || 1), all = Object.values(P).flatMap((p) => p.steps.map((s) => Object.assign([...s], { near: p.steps.map((x) => x[1]) }))); S = shuffle(all, r).slice(0, 10); }
-    if (dead) return; if (!webgl()) { stageHost.append(h('p.muted', 'This game needs 3D, which this device cannot show.')); return; } stage = new Stage(stageHost); act = await stage.show('run'); if (dead || !act) return; act.game = frame; act.player(S[0][0]); steer(1); onState();
-  })();
-  return { destroy() { dead = true; clearInterval(lead); clearInterval(gi); offs.forEach((f) => f()); removeEventListener('keydown', key); stage?.release(); el.remove(); } };
+  return arcade(host, room, o, api, {
+    id: 'run', how, grace: 45,
+    async load(x) {
+      c = x; fill(c.area, st, fuse, card, opt); [E, P] = await Promise.all([enzymes(), pathways(), molecules()]); if (c.dead) return; const T = E.tracks, easy = ['glycolysis', 'tca', 'gluconeogenesis', 'betaox', 'urea', 'cholesterol'].map((id) => T.find((t) => t[0] === id)), pool = c.lv === 1 ? easy : T, dice = Math.floor(c.rnd() * pool.length); track = T.find((t) => t[0] === o.p) || (c.solo && c.first && !o.daily ? T[0] : pool[dice]); Q = build(E, P, track, c.lv, c.rnd);
+      fill(card, h('div.pmol', h('b', track[1])), h('p', P[track[2][0]].about)); fuse.hidden = true; if (in3d()) { stage = new Stage(st); await Promise.race([show(track[2][0]), new Promise((r) => { setTimeout(r, 9000); })]); if (c.dead) return; act?.go?.(0); } else st.remove(); raf = requestAnimationFrame(tick);
+    },
+    async teach() {
+      await show('glycolysis'); const x = { p: 'glycolysis', k: 0, a: 'glucose', b: 'g6p', e: 'Hexokinase', d: P.glycolysis.steps[0][3], clue: E.clue.glycolysis[0], rule: E.rules[0][1], opt: ['Enolase', 'Hexokinase', 'Aldolase'] }; act?.quiz(0, false, true); ask(x, true); open = false; const B = () => [...opt.children].find((b) => b.dataset.e === 'Hexokinase');
+      await c.coach({ text: '<b>Glucose</b> comes into the cell and must become <b>glucose 6-phosphate</b>. Here you read what has to happen.', at: () => card, top: true }); let ok = false; const wrong = (e) => c.say(`${does(e)}`, '', 2600); for (const b of opt.children) b.addEventListener('click', () => { if (b.dataset.e === 'Hexokinase') ok = true; else wrong(b.dataset.e); });
+      await c.coach({ text: 'Enzymes have telling names. A <b>kinase</b> moves a phosphate. Tap the kinase.', at: B, until: () => ok, top: true }); act?.quiz(0, true); fill(opt, h('div.pen.ok.solo', h('span', 'Hexokinase'))); await c.coach({ text: 'Right. The phosphate is on, and the sugar cannot leave the cell again. Now build the whole pathway.', label: 'Start', top: true }); fill(opt);
+    },
+    play() { i = -1; missed = []; first = run = top = 0; step(); },
+    recap() {
+      clearTimeout(next); const n = i < 0 ? 0 : Math.min(i + (open ? 0 : 1), Q.length), notes = missed.slice(0, 6).map((m) => `${cap1(nm(m.a))} to ${low(nm(m.b))}: ${does(m.e)}.${m.rule ? ' ' + m.rule : ''}`); const p = track[2][0]; if (!notes.length) notes.push(P[p].about, `What you get: ${low(P[p].gain)}.`);
+      return { line: `${track[1]}: ${first} of ${n} steps right at the first try.`, title: missed.length ? 'Learn these' : 'Worth remembering', notes, lesson: ['#path-' + (missed[0]?.p || p), 'Walk this pathway in 3D'] };
+    },
+    stop() { clearTimeout(next); cancelAnimationFrame(raf); stage?.release(); },
+  });
 }

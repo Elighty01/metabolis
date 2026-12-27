@@ -2,7 +2,7 @@
 import { RANKS, XP } from '../config.js';
 import { cap } from './caps.js';
 const KEY = 'metabolis:v1', DAY = 864e5;
-const fresh = () => ({ v: 1, name: '', avatar: 0, xp: 0, lessons: {}, q: {}, quiz: {}, srs: {}, games: {}, badges: {}, days: {}, streak: { last: '', n: 0, best: 0 }, last: '', daily: null, settings: { theme: '', sound: true, lite: false, big: false }, t: 0 });
+const fresh = () => ({ v: 1, name: '', avatar: 0, xp: 0, lessons: {}, q: {}, quiz: {}, srs: {}, games: {}, badges: {}, sc: null, seen: {}, classes: [], days: {}, streak: { last: '', n: 0, best: 0 }, last: '', daily: null, settings: { theme: '', sound: true, lite: false, big: false }, t: 0 });
 export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 let s = fresh();
 try { const r = JSON.parse(localStorage.getItem(KEY)); if (r?.v === 1) s = { ...fresh(), ...r, settings: { ...fresh().settings, ...r.settings } }; } catch {}
@@ -30,7 +30,8 @@ function merge(r) {
   const best = (a, b, k) => { for (const i in b) if (!a[i] || (b[i][k] ?? 0) > (a[i][k] ?? 0)) a[i] = b[i]; };
   if (r.xp > s.xp) { s.xp = r.xp; s.streak = r.streak; if (s.autoName && !r.autoName) { s.name = r.name; s.avatar = r.avatar; s.autoName = false; } }
   Object.assign(s.lessons, { ...r.lessons, ...s.lessons }); Object.assign(s.badges, { ...r.badges, ...s.badges }); Object.assign(s.q, { ...r.q, ...s.q });
-  best(s.quiz, r.quiz, 'best'); best(s.games, r.games, 'best'); best(s.srs, r.srs, 'due');
+  best(s.quiz, r.quiz, 'best'); best(s.games, r.games, 'n'); best(s.srs, r.srs, 'due'); Object.assign(s.seen, r.seen);
+  if (r.sc) { const top = (a = {}, b = {}) => { for (const i in b) a[i] = Math.max(a[i] || 0, b[i]); return a; }; s.sc ??= { all: {}, wk: r.sc.wk, w: {}, day: null }; top(s.sc.all, r.sc.all); if (r.sc.wk > s.sc.wk) { s.sc.wk = r.sc.wk; s.sc.w = { ...r.sc.w }; } else if (r.sc.wk === s.sc.wk) top(s.sc.w, r.sc.w); if (r.sc.day && (!s.sc.day || r.sc.day.d >= s.sc.day.d)) s.sc.day = r.sc.day; } if (s.settings.board == null && r.settings?.board != null) s.settings.board = r.settings.board;
   for (const d in r.days) s.days[d] = Math.max(s.days[d] || 0, r.days[d]); if (r.daily && (!s.daily || r.daily.d > s.daily.d)) s.daily = r.daily;
 }
 export const store = {
@@ -40,7 +41,9 @@ export const store = {
   lesson(key) { const first = !s.lessons[key]; s.lessons[key] ??= Date.now(); s.last = key; first ? this.award(XP.lesson, 'Lesson finished') : save(); return first; },
   answer(id, ok) { const r = (s.q[id] ??= { n: 0, ok: 0 }), first = !r.ok; r.n++; if (ok) r.ok++; if (!ok) this.card('q:' + id, 0); ok && first ? this.award(XP.question, 'Right answer') : save(); },
   quiz(id, score, total) { const r = (s.quiz[id] ??= { best: 0, n: 0 }); r.n++; const pct = Math.round((score / total) * 100), was = r.best; if (pct > r.best) r.best = pct; if (pct >= 70 && was < 70) this.award(XP.quizPass, 'Quiz passed'); else save(); if (pct === 100 && was < 100) this.award(XP.quizPerfect, 'Perfect quiz'); return pct; },
-  game(id, score, win) { const r = (s.games[id] ??= { best: 0, n: 0, w: 0 }); r.n++; if (win) r.w++; if (score > r.best) r.best = score; this.award(XP.game + (win ? XP.win : 0), 'Game played'); },
+  /** How often a game was played and won. The points are kept by lib/scores.js. */
+  game(id, win) { const r = (s.games[id] ??= { n: 0, w: 0 }); r.n++; if (win) r.w++; this.award(XP.game + (win ? XP.win : 0), 'Game played'); },
+  see(id) { if (!s.seen[id]) { s.seen[id] = 1; save(); } },
   // spaced repetition: grade 0 again, 1 hard, 2 good, 3 easy
   card(id, g) { const c = (s.srs[id] ??= { iv: 0, e: 2.3, due: 0 }); if (g === 0) { c.iv = 0; c.e = Math.max(1.4, c.e - .2); c.due = Date.now() + 6e5; } else { c.iv = c.iv ? c.iv * (g === 1 ? 1.3 : g === 2 ? c.e : c.e * 1.4) : [0, 1, 2, 4][g]; c.e = Math.min(3, c.e + [0, -.1, 0, .12][g]); c.due = Date.now() + c.iv * DAY; } save(); return c; },
   due(ids) { const n = Date.now(); return ids.filter((i) => s.srs[i] && s.srs[i].due <= n); },

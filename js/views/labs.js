@@ -1,5 +1,5 @@
 // Twelve small simulators. Each is a function that fills a card. widget(name) builds it.
-import { h, icon, chem, clamp, shuffle, fill } from '../lib/dom.js';
+import { h, icon, chem, clamp, fill } from '../lib/dom.js';
 import { store } from '../lib/store.js';
 import { XP } from '../config.js';
 import { sfx } from '../lib/sfx.js';

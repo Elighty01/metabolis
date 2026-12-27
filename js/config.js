@@ -14,4 +14,9 @@ export const RELAYS = [
   'wss://relay.primal.net', 'wss://nos.lol', 'wss://relay.snort.social', 'wss://nostr.mom', 'wss://offchain.pub', 'wss://nostr.data.haus',
   'wss://relay.ditto.pub', 'wss://nostr.sathoarder.com', 'wss://relay.mostro.network', 'wss://bucket.coracle.social', 'wss://nostr.bitcoiner.social', 'wss://yabu.me',
 ];
+// The relays that also keep notes. They hold the leaderboards. Those that still had a note after a day and answered quickly come first.
+export const KEEPERS = [
+  'wss://relay.ditto.pub', 'wss://relay.primal.net', 'wss://relay.mostro.network', 'wss://nostr.bitcoiner.social', 'wss://soloco.nl',
+  'wss://relay.nostr.net', 'wss://nostr.data.haus', 'wss://nos.lol', 'wss://nostr.mom',
+];
 export const APP_ID = 'metabolis-biochem-v1';

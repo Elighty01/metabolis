@@ -181,11 +181,11 @@ Questions for the module quiz go into `content/<module>/quiz.md` in the same for
 ["substrate", "Enzyme", "product", {"in": "ATP", "out": "ADP", "irr": 1, "key": 2, "up": "...", "down": "...", "dis": "...", "note": "..."}]
 ```
 
-`irr` marks a one-way step and `key: 2` the pace-setting one. Substrates and products are molecule ids, or plain names for molecules without a model. The same table feeds the 3D track, the review cards, Enzyme Run, the summaries and part of Grand Rounds. For a pathway with `"shape": "ring"`, `ring` lists the members in order, `out` places the molecules beside it, and `join` names the member that enters a step as its second substrate (ornithine in the urea cycle).
+`irr` marks a one-way step and `key: 2` the pace-setting one. Substrates and products are molecule ids, or plain names for molecules without a model. The same table feeds the 3D track, the review cards, Pathway Builder, the summaries and part of the Live Quiz. After a change here, `content/enzymes.json` needs the same steps: `does` says what each enzyme does, as the end of a sentence that begins with its name, `clue` says what has to happen at each step without naming the enzyme, and `tracks` puts the pathways together into rounds of 7 to 12 steps. For a pathway with `"shape": "ring"`, `ring` lists the members in order, `out` places the molecules beside it, and `join` names the member that enters a step as its second substrate (ornithine in the urea cycle).
 
 ## Patients
 
-`content/cases.json` holds the patients of Ward Round. Each test is `[name, cost, result, 1 if it is a key test]`. The first diagnosis is the right one. The key tests together may cost at most 6.
+`content/cases.json` holds the patients of Ward Round. Each test is `[name, cost, result, 1 if it is a key test]`. The first diagnosis is the right one. `book` holds one line for each diagnosis, in the same order: how the disease shows itself, so that a beginner can compare it with the results. `lesson` is the lesson to read afterwards. `"nogame": 1` keeps a patient out of the game.
 
 ## The body explorer
 

@@ -1,21 +1,25 @@
-// Grand Rounds: the same question for everyone at once. The leader's device picks the questions and keeps the score.
+// Live Quiz: the same question for everybody at the same moment. The leader's device picks the questions and says when time is up.
 // The room state only carries a reference to the question, because every device has the same question bank.
-//   g = { ph: 'q' | 'a', i, n, d seconds, ref, sc: { shortId: points }, up: { shortId: points just won }, cnt: [votes per option] }
-//   P = { i question number, c choice, ms time taken }
-import { h, icon, rng, shuffle, esc, toast, fill } from '../lib/dom.js';
-import { markdown, inline } from '../lib/md.js';
+//   g.q = { i, n, ph: 'q' | 'a' | 'over', ref, cnt: [votes per option] }      each player shares x = { i question number, c choice }
+import { h, icon, rng, shuffle, toast, fill, chem, clamp, esc } from '../lib/dom.js';
+import { markdown, inline, plain } from '../lib/md.js';
 import { index, moduleQuestions, pathwayQuestions, molecules, molNames } from '../lib/content.js';
 import { cap } from '../lib/caps.js';
+import { draw2d } from '../lib/draw2d.js';
 import { store } from '../lib/store.js';
 import { sfx } from '../lib/sfx.js';
-import { Stage, webgl } from '../three/engine.js';
-import { results, byLead, sid, num, timer, face } from './ui.js';
+import { Stage } from '../three/engine.js';
+import { arcade, in3d, byLead, num } from './shell.js';
 
-const COL = ['blue', 'magenta', 'amber', 'green'], SHAPE = ['A', 'B', 'C', 'D', 'E', 'F'];
+const COL = ['blue', 'magenta', 'amber', 'green'], SHAPE = ['A', 'B', 'C', 'D', 'E', 'F'], N = 10, SECS = [0, 40, 25, 15];
+export const how = [
+  [() => h('span.mini-q', '?'), 'Ten questions. In a room everybody sees the same one at the same moment.'],
+  [() => h('span.mini-abcd', ['A', 'B', 'C', 'D'].map((l, i) => h('b', { 'data-c': COL[i] }, l))), 'Tap your answer. A right one gives points, and a quick one gives more.'],
+  ['brain', 'Then you read why. Questions you miss come back in your review cards.'],
+];
 export const options = async (kind) => [
   { k: 'm', label: 'Questions from', all: [['all', 'The whole course'], ['done', 'Lessons I have finished'], ...index.courses.map((c) => ['c:' + c.id, c.title]), ...index.modules.map((m) => [m.id, 'Module: ' + m.title]), ['own', 'My own questions']], v: 'all' },
-  { k: 'q', label: 'How many', all: [['5', '5'], ['10', '10'], ['20', '20']], v: '10' }, { k: 't', label: 'Seconds each', all: [['15', '15'], ['25', '25'], ['40', '40']], v: '25' },
-  ...(kind === 'room' ? [{ k: 'lead', label: 'I am', all: [['', 'Playing too'], ['1', 'The tutor']], v: '' }] : [])];
+  ...(kind === 'room' ? [{ k: 'lead', label: 'You are', all: [['', 'Playing too'], ['1', 'The tutor']], v: '' }] : [])];
 
 // ---- a tutor's own questions, kept in this browser --------------------------------------------------------------
 const KEY = 'metabolis:own'; export const ownQuestions = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
@@ -39,38 +43,42 @@ async function pickRefs(o, n) {
   const seed = () => 1 + ((Math.random() * 2e9) | 0); if (o.m === 'own') { const q = shuffle(ownQuestions()); if (q.length) return q.slice(0, n).map((x) => ['x', x, 0, seed()]); }
   const done = new Set(Object.keys(store.s.lessons).map((k) => k.split('/')[0])); let mods = o.m?.startsWith('c:') ? index.courses.find((c) => 'c:' + c.id === o.m)?.modules.map((m) => m.id) : o.m === 'done' ? [...done] : index.modules.some((m) => m.id === o.m) ? [o.m] : null; if (!mods?.length) mods = index.modules.map((m) => m.id);
   const use = shuffle(mods).slice(0, 8), pool = (await Promise.all(use.map(async (m) => (await moduleQuestions(m)).filter((q) => q.type === 'choice').map((q) => ['q', m, q.id, seed()])))).flat(), M = await molecules(), keys = mods.flatMap((m) => index.modules.find((x) => x.id === m).lessons.map((_, i) => `${m}/${i + 1}`)), paths = [...new Set(keys.flatMap((k) => (index.paths[k] || []).map((p) => p[0])))];
-  const pq = paths.length ? shuffle(await pathwayQuestions(Math.random, shuffle(paths).slice(0, 3))).slice(0, Math.ceil(n * .3)).map((q) => ['p', q.id.split(':')[1], q.id, seed()]) : [], mine = [...M.values()].filter((m) => (index.mols[m.id] || []).some((k) => keys.includes(k)) && m.h > 3), mq = shuffle(mine).slice(0, webgl() ? Math.max(1, Math.round(n * .2)) : 0).map((m) => ['m', m.id, shuffle([...M.values()].filter((x) => x.g === m.g && x.id !== m.id)).slice(0, 3).map((x) => x.id), seed()]);
+  const pq = paths.length ? shuffle(await pathwayQuestions(Math.random, shuffle(paths).slice(0, 3))).slice(0, Math.ceil(n * .3)).map((q) => ['p', q.id.split(':')[1], q.id, seed()]) : [], mine = [...M.values()].filter((m) => (index.mols[m.id] || []).some((k) => keys.includes(k)) && m.h > 3), mq = shuffle(mine).slice(0, Math.max(1, Math.round(n * .2))).map((m) => ['m', m.id, shuffle([...M.values()].filter((x) => x.g === m.g && x.id !== m.id)).slice(0, 3).map((x) => x.id), seed()]);
   return shuffle([...mq, ...pq, ...shuffle(pool).slice(0, Math.max(n - mq.length - pq.length, 0))]).slice(0, n);
 }
 
 export function mount(host, room, o, api) {
-  const el = h('div.game.rounds'), body = h('div.wrap.narrow'); el.append(body); host.append(el); let dead = false, cur = -1, q = null, tm = null, picked = null, refs = null, ended = false, streak = {}, stage = null, t0 = 0, busy = false; const N = +o.q || 10, D = +o.t || 25, tutor = () => !!o.lead && room.isHost;
-  const names = () => Object.fromEntries(room.players().map((p) => [sid(p.id), p])), playing = () => room.players().filter((p) => !(o.lead && p.host));
-
+  let c, q = null, cur = -1, shown = '', picked = null, ms = 0, refs = null, stage = null, t0 = 0, busy = false, over = false, going = false, lead = 0, raf = 0, B = [], votes, foot, right = 0, run = 0, missed = [], M; const body = h('div.wrap.narrow'), bar = h('i'), fuse = h('div.pbar', { hidden: true }, bar), box = h('div.qbox', body);
+  const D = () => SECS[c.lv], G = () => room.state.g || {}, Q = () => G().q, setQ = (x) => room.setState({ g: { ...G(), q: x } }), tutor = () => !!o.lead && room.isHost && !c.solo, crew = () => room.players().filter((p) => !(o.lead && p.host)), pickOf = (p, i) => { const x = p.me ? { i: cur, c: picked } : p.P?.x; return x?.i === i && Number.isInteger(x.c) ? x.c : null; };
   // ---- the leader's side
-  const next = async () => { if (busy) return; busy = true; const g = room.state.g || {}, i = (g.i ?? -1) + 1; refs ??= await pickRefs(o, N); if (dead) return; busy = false; if (i >= Math.min(N, g.n || refs.length) || !refs[i]) return room.setState({ g: { ...g, ph: 'end' } }); t0 = performance.now(); room.setState({ g: { ph: 'q', i, n: g.n || refs.length, d: D, ref: refs[i], sc: g.sc || {} } }); if (room.bots.length) bots(i); };
-  const bots = (i) => room.bots.forEach((b, k) => setTimeout(async () => { if (dead || room.state.g?.i !== i) return; const x = await resolve(room.state.g.ref), good = Math.random() < [.78, .62, .5][k % 3], c = good ? x.o.findIndex((y) => y.ok) : (Math.random() * x.o.length) | 0; room.bot(b.id, { i, c, ms: 3000 + Math.random() * D * 450 }); }, 2500 + Math.random() * D * 400));
-  const reveal = async () => { const g = room.state.g; if (!room.isHost || g?.ph !== 'q' || busy) return; busy = true; const x = await resolve(g.ref); busy = false; const right = x.o.findIndex((y) => y.ok), sc = { ...g.sc }, up = {}, cnt = x.o.map(() => 0); for (const p of playing()) { const a = p.P; if (a?.i !== g.i || !Number.isInteger(a.c)) { streak[p.id] = 0; continue; } if (cnt[a.c] != null) cnt[a.c]++; if (a.c === right) { const s = (streak[p.id] = (streak[p.id] || 0) + 1), pts = Math.round(600 + 400 * (1 - num(a.ms, 0, g.d * 1000) / (g.d * 1000)) + Math.min(s - 1, 5) * 60); up[sid(p.id)] = pts; sc[sid(p.id)] = (sc[sid(p.id)] || 0) + pts; } else streak[p.id] = 0; } room.setState({ g: { ...g, ph: 'a', sc, up, cnt } }); };
-  const loop = setInterval(() => { if (dead) return; tm?.tick(); const g = room.state.g; if (!room.isHost) { t0 = 0; return; } if (!g?.ph) return next(); if (g.ph === 'q') { if (!t0) t0 = performance.now(); const L = playing(); if (performance.now() - t0 > g.d * 1000 + 700 || (L.length && L.every((p) => p.P?.i === g.i && Number.isInteger(p.P.c)))) reveal(); } }, 200);
-
-  // ---- everyone's side
+  const next = async () => { if (busy || over) return; busy = true; const x = Q(), i = (x?.i ?? -1) + 1; refs ??= await pickRefs(o, N); busy = false; if (c.dead) return; const n = x?.n || refs.length; if (i >= n || !refs[i]) return setQ({ ...x, ph: 'over' }); t0 = c.now(); setQ({ i, n, ph: 'q', ref: refs[i] }); };
+  const reveal = async () => { const x = Q(); if (!room.isHost || x?.ph !== 'q' || busy) return; busy = true; const k = await resolve(x.ref); busy = false; if (c.dead) return; const cnt = (k?.o || []).map(() => 0); for (const p of crew()) { const v = pickOf(p, x.i); if (v != null && cnt[v] != null) cnt[v]++; } setQ({ ...x, ph: 'a', cnt }); };
+  const beat = () => { if (c.dead || !going) return; if (!room.isHost) { t0 = 0; return; } const x = Q(); if (!x) return next(); if (x.ph !== 'q') return; t0 ||= c.now(); const L = crew(); if (c.now() - t0 > D() * 1000 + 700 || (L.length && L.every((p) => pickOf(p, x.i) != null))) reveal(); };
+  // ---- everybody's side
   async function draw() {
-    const g = room.state.g; if (!g?.ph || dead) return; if (g.ph === 'end') return end(g); if (g.i !== cur) { cur = g.i; picked = null; q = null; const mine = g.i, x = await resolve(g.ref); if (dead || mine !== cur) return; q = x; tm = timer(g.d); show(room.state.g); sfx.whoosh(); host.scrollTo({ top: 0 }); if (room.state.g.ph === 'a') answer(room.state.g); return; } if (g.ph === 'a' && q) answer(g);
+    const x = Q(); if (!x || c.dead || !going) return; if (x.ph === 'over') { if (!over) { over = true; fuse.hidden = true; c.finish(); } return; }
+    if (x.i !== cur) { cur = x.i; picked = null; q = null; const mine = x.i, k = await resolve(x.ref); if (c.dead || mine !== cur) return; q = k || { p: 'This question could not be loaded.', o: [{ t: 'Go on', ok: true }], x: '' }; ms = c.now(); show(Q()); sfx.whoosh(); box.scrollTo({ top: 0 }); }
+    if (Q().ph === 'a' && q && shown !== 'a' + cur) answer(Q()); else tally();
   }
-  let B = [], votes, foot;
-  function show(g) {
-    const pr = q.own ? h('div.p', h('p', q.p)) : h('div.p', { html: markdown(q.p, molNames) }), st = q.mol ? h('div.rstage.sm', { 'data-c': 'magenta' }) : null; votes = h('span.muted'); foot = h('div'); stage?.release(); stage = null;
-    B = q.o.map((x, i) => h('button.big-opt', { type: 'button', 'data-c': COL[i % 4], disabled: tutor(), onclick: () => { if (picked != null || room.state.g.ph !== 'q') return; picked = i; B.forEach((b, k) => { b.disabled = true; b.classList.toggle('sel', k === i); }); sfx.tap(); room.setP({ i: g.i, c: i, ms: Math.round(tm.ms) }); fill(foot, h('p.muted', { style: { 'text-align': 'center' } }, playing().length > 1 ? 'Locked in. Waiting for the others.' : 'Locked in.')); } }, h('b', SHAPE[i]), q.own ? h('span', x.t) : h('span', { html: inline(x.t, molNames) })));
-    fill(body, h('div.row.rhead', h('b', `Question ${g.i + 1} of ${g.n}`), h('span.grow'), votes), tm.el, st || '', h('div.ask', pr), h('div.big-opts', B), foot); if (st && webgl()) { stage = new Stage(st); stage.show('viewer', q.mol); } tally(); if (tutor()) foot.append(h('button.btn.full', { type: 'button', onclick: reveal }, 'Show the answer now'));
+  function show(x) {
+    shown = 'q' + x.i; c.hud.label(`${x.i + 1} of ${x.n}`); fuse.hidden = false; const pr = q.own ? h('div.p', h('p', q.p)) : h('div.p', { html: markdown(q.p, molNames) }), st = q.mol ? (in3d() ? h('div.rstage.sm', { 'data-c': 'magenta' }) : h('div.sk', { html: draw2d(M.get(q.mol), { title: false }) })) : null; votes = h('p.muted.qvotes'); foot = h('div'); stage?.release(); stage = null;
+    B = q.o.map((a, i) => h('button.big-opt', { type: 'button', 'data-c': COL[i % 4], disabled: tutor(), onclick: () => { if (picked != null || Q().ph !== 'q') return; picked = i; ms = c.now() - ms; B.forEach((b, k) => { b.disabled = true; b.classList.toggle('sel', k === i); }); sfx.tap(); if (c.solo) reveal(); else { c.share({ i: x.i, c: i }, true); tally(); } } }, h('b', SHAPE[i]), q.own ? h('span', a.t) : h('span', { html: inline(a.t, molNames) })));
+    fill(body, st || '', h('div.ask', pr), h('div.big-opts', B), votes, foot); if (st && in3d()) { stage = new Stage(st); stage.show('viewer', q.mol); } tally(); if (tutor()) foot.append(h('button.btn.full', { type: 'button', onclick: reveal }, 'Show the answer now'));
   }
-  const tally = () => { const g = room.state.g; if (!votes || g?.ph !== 'q') return; const L = playing(); votes.textContent = L.length > 1 || tutor() ? `${L.filter((p) => p.P?.i === g.i && Number.isInteger(p.P.c)).length} of ${L.length} answered` : ''; };
-  function answer(g) {
-    if (foot?.dataset.i === String(g.i)) return; foot.dataset.i = g.i; const right = q.o.findIndex((x) => x.ok), ok = picked === right, tot = Math.max(1, ...(g.cnt || [1])), pts = g.up?.[sid(room.me)] || 0; tm?.el.remove(); votes.textContent = '';
-    B.forEach((b, i) => { b.disabled = true; b.classList.toggle('right', i === right); b.classList.toggle('wrong', i === picked && i !== right); b.classList.toggle('dim', i !== right && i !== picked); if (g.cnt && playing().length > 1) b.append(h('i.votes', { style: { width: (num(g.cnt[i], 0, 99) / tot) * 100 + '%' } }), h('small', num(g.cnt[i], 0, 999))); });
-    if (!tutor()) { ok ? sfx.ok() : sfx.bad(); if (!q.own && !q.mol) store.answer(g.ref[2], ok); } const nm = names(), top = Object.entries(g.sc || {}).sort((a, b) => b[1] - a[1]).filter(([id]) => nm[id]).slice(0, 5);
-    fill(foot, h('div.verdict' + (tutor() || ok ? '.good' : '.poor'), h('h4', tutor() ? `Answer: ${SHAPE[right]}` : ok ? [icon('check', 20), `Right. ${pts} points`] : [icon('close', 20), picked == null ? 'Time is up' : 'Not this time']), q.own ? h('p', q.x) : h('div', { html: markdown(q.x || '', molNames) })), playing().length > 1 ? h('ol.table', top.map(([id, s]) => h('li' + (nm[id].me ? '.me' : ''), face(nm[id], 34), h('b', nm[id].me ? 'You' : nm[id].n), g.up?.[id] ? h('small', `+${g.up[id]}`) : null, h('span', s)))) : null, byLead(room, () => h('button.btn.go.big.full', { type: 'button', onclick: next }, g.i + 1 >= g.n ? 'See the result' : 'Next question', icon('next', 20)), () => h('p.muted', { style: { 'text-align': 'center' } }, 'The next question is on its way.'))); foot.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  const tally = () => { const x = Q(); if (!votes || c.solo || x?.ph !== 'q') return; const L = crew(); votes.textContent = `${picked != null ? 'Locked in. ' : ''}${L.filter((p) => pickOf(p, x.i) != null).length} of ${L.length} have answered`; };
+  function answer(x) {
+    shown = 'a' + x.i; fuse.hidden = true; const k = q.o.findIndex((a) => a.ok), ok = picked === k, all = (x.cnt || []).reduce((a, b) => a + num(b, 0, 999), 0), many = !c.solo && crew().length > 1; votes.textContent = many && all ? `${num(x.cnt?.[k], 0, 999)} of ${crew().length} got it right` : ''; c.progress((x.i + 1) / x.n);
+    B.forEach((b, i) => { b.disabled = true; b.classList.toggle('right', i === k); b.classList.toggle('wrong', i === picked && i !== k); b.classList.toggle('dim', i !== k && i !== picked); if (many) b.append(h('i.votes', { style: { width: (num(x.cnt?.[i], 0, 99) / Math.max(1, all)) * 100 + '%' } }), h('small', num(x.cnt?.[i], 0, 999))); });
+    if (!tutor()) { if (ok) { right++; run++; sfx.note(run); c.add((c.cap / x.n) * (.7 + .3 * clamp(1 - (ms / 1000 - 3) / (D() - 5), 0, 1)), B[k]); } else { run = 0; sfx.bad(); missed.push(q); } c.streak(run); if (!q.own && !q.mol) store.answer(x.ref[2], ok); }
+    fill(foot, h('div.verdict' + (tutor() || ok ? '.good' : '.poor'), h('h4', tutor() ? `Answer: ${SHAPE[k]}` : ok ? [icon('check', 20), 'Right'] : [icon('close', 20), picked == null ? 'Time is up' : 'Not this time']), q.own ? h('p', q.x) : h('div', { html: markdown(q.x || '', molNames) })), byLead(room, () => h('button.btn.go.big.full', { type: 'button', onclick: next }, x.i + 1 >= x.n ? 'See the result' : 'Next question', icon('next', 20)), () => h('p.muted', { style: { 'text-align': 'center' } }, 'The next question is on its way.'))); foot.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
-  function end(g) { if (ended) return; ended = true; stage?.release(); stage = null; fill(body); const nm = names(), R = playing().map((p) => ({ n: p.n, a: p.a, me: p.me, score: num(g.sc?.[sid(p.id)], 0, 1e6) })).sort((a, b) => b.score - a.score), mine = R.findIndex((r) => r.me), s = R[mine]?.score || 0; results(el, room, api, { id: 'rounds', title: tutor() ? 'Rounds are over' : mine === 0 ? 'Top of the round' : 'Rounds are over', sub: tutor() ? `${R.length} took part.` : `${s} points over ${g.n} questions.`, rows: R, score: s, win: mine === 0 && s > g.n * 350 }); }
-  const offs = [room.onState(draw), room.onPeers(tally)]; draw();
-  return { destroy() { dead = true; clearInterval(loop); offs.forEach((f) => f()); stage?.release(); el.remove(); } };
+  const tick = () => { raf = requestAnimationFrame(tick); if (fuse.hidden || picked != null) return; const left = 1 - (c.now() - ms) / (D() * 1000); bar.style.transform = `scaleX(${clamp(left, 0, 1)})`; fuse.classList.toggle('low', left < .3); };
+
+  return arcade(host, room, o, api, {
+    id: 'rounds', how, grace: 25, free: o.m === 'own',
+    async load(x) { c = x; c.watch = tutor(); fill(c.area, fuse, box); fill(body, h('div.ask', h('p', 'Ten questions are being picked.'))); M = await molecules(); if (room.isHost) refs = await pickRefs(o, N); if (c.dead) return; c.on(room.onState(draw)); c.on(room.onPeers(tally)); lead = setInterval(beat, 200); raf = requestAnimationFrame(tick); },
+    play() { going = true; right = run = 0; missed = []; draw(); beat(); },
+    recap() { stage?.release(); stage = null; const notes = missed.slice(0, 5).map((m) => { const say = (s) => ({ html: chem(esc((m.own ? String(s || '') : plain(String(s || ''))).split('\n')[0])) }); return h('div', h('span', say(m.p)), ' ', h('b', say(m.o.find((a) => a.ok)?.t))); }); return { line: tutor() ? `${crew().length} took part.` : `${right} of ${Q()?.n || N} right.`, title: 'You missed these', notes, lesson: ['#review', 'Review your cards'] }; },
+    stop() { clearInterval(lead); cancelAnimationFrame(raf); stage?.release(); },
+  });
 }

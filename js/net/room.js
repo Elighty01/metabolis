@@ -7,7 +7,7 @@
 //   Claude    window.claude room, when the page is open inside Claude and shared with the others
 //   peers     board.js: public relays, and direct lines between browsers where the network allows them, on GitHub Pages and other hosts
 //   device    BroadcastChannel between tabs of one browser, when nothing else is there
-//   solo      no carrier at all, with bots
+//   solo      no carrier at all, for a game played alone
 import { cap, inClaude } from '../lib/caps.js';
 import { store } from '../lib/store.js';
 
@@ -19,7 +19,7 @@ const own = () => ({ n: store.s.name, a: store.s.avatar });
 
 class Room {
   constructor(code, wire, { create } = {}) {
-    Object.assign(this, { code, wire, kind: wire.kind, me: wire.me, all: new Map(), mine: { ...own() }, state: { a: 'lobby', n: 0 }, bots: [], H: 0, seq: (Math.random() * 1e6) | 0, seen: {}, open: true, link: true });
+    Object.assign(this, { code, wire, kind: wire.kind, me: wire.me, all: new Map(), mine: { ...own() }, state: { a: 'lobby', n: 0 }, H: 0, seq: (Math.random() * 1e6) | 0, seen: {}, open: true, link: true });
     this.f = { state: new Set(), peers: new Set(), host: new Set(), msg: {} };
     if (wire.kind === 'solo') { this.H = 1; this.ready = Promise.resolve(); return; }
     wire.start((id, p) => this.hear(id, p), (id) => { if (this.all.delete(id)) { this.settle(); this.tell(); } });
@@ -52,7 +52,7 @@ class Room {
   put(patch) { for (const k in patch) patch[k] == null ? delete this.mine[k] : (this.mine[k] = patch[k]); if (this.mine.o && JSON.stringify(this.mine).length > 3800) delete this.mine.o; this.wire.push(this.mine); }
   get isHost() { return this.kind === 'solo' || this.hostId === this.me; }
   /** Everyone here, always in the same order on every device. */
-  players() { const L = [{ id: this.me, me: true, n: store.s.name, a: store.s.avatar, h: this.mine.h || 0, P: this.live(this.mine.P), host: this.isHost }, ...[...this.all].map(([id, p]) => ({ id, n: text(p.n, 24) || 'Someone', a: +p.a || 0, h: +p.h || 0, P: this.live(p.P), host: id === this.hostId })), ...this.bots]; return L.sort((a, b) => (a.id < b.id ? -1 : 1)); }
+  players() { const L = [{ id: this.me, me: true, n: store.s.name, a: store.s.avatar, h: this.mine.h || 0, P: this.live(this.mine.P), host: this.isHost }, ...[...this.all].map(([id, p]) => ({ id, n: text(p.n, 24) || 'Someone', a: +p.a || 0, h: +p.h || 0, P: this.live(p.P), host: id === this.hostId }))]; return L.sort((a, b) => (a.id < b.id ? -1 : 1)); }
   live(P) { return P && typeof P === 'object' && P.n === this.state.n ? P : {}; }
   player(id) { return this.players().find((p) => p.id === id); }
   setP(P) { this.put({ P: { ...P, n: this.state.n } }); this.tell(); }
@@ -91,9 +91,8 @@ export async function joinRoom(code, opts = {}) {
   r.on('lead', (id, from) => { if (from !== r.hostId) return; if (id === r.me) { r.H = Math.max(1, (r.all.get(from)?.H || Date.now()) - 1); r.put({ H: r.H, S: r.state }); } r.settle(); });
   r.on('back', (claim, from) => { if (r.isHost && Number.isFinite(claim) && claim < r.H) r.pass(from); }); await r.ready; return r;
 }
-const BOTS = [['Lysozyme', 1], ['Myoglobin', 5], ['Catalase', 3], ['Pepsin', 7], ['Ferritin', 0], ['Trypsin', 6], ['Keratin', 4]];
-/** A room for one, with bots that games move by calling room.bot(id, P). */
-export function soloRoom(bots = 0) { const r = new Room('SOLO', { kind: 'solo', me: '0me', push() {} }); r.bots = BOTS.slice(0, bots).map(([n, a], i) => ({ id: 'b' + i, n: n + ' (bot)', a, h: 0, P: {}, bot: true })); r.bot = (id, P) => { const b = r.bots.find((x) => x.id === id); if (b) { b.P = P; r.tell(); } }; r.hostId = r.me; return r; }
+/** A room for one. */
+export function soloRoom() { const r = new Room('SOLO', { kind: 'solo', me: '0me', push() {} }); r.hostId = r.me; return r; }
 
 /** The lobby everyone with the page shares: who has a room open right now. Only inside Claude, where everyone here was invited by the owner. */
 export async function openRooms(onList) {

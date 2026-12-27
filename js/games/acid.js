@@ -1,29 +1,61 @@
-// Acid-Base Duel: everyone works through their own stream of blood gases. Right answers pull the rope to your side.
-//   P = { r right, w wrong }   g = { ph, k rope from -1 (acid) to 1 (base), left seconds, tm: { shortId: 0 | 1 } }
-import { h, icon, chem, clamp, fill } from '../lib/dom.js';
-import { makeCase, KINDS } from '../lib/abg.js';
+// Acid or Base? Blood is a balance: CO2 is the acid on the left, bicarbonate the base on the right. For each patient two taps: which way does
+// the balance tip, and which side is to blame. The blood gases come from the same equations as the lab in the course (lib/abg.js).
+import { h, fill, icon, chem, clamp } from '../lib/dom.js';
+import { makeCase, pH, KINDS } from '../lib/abg.js';
 import { sfx } from '../lib/sfx.js';
-import { Stage, webgl } from '../three/engine.js';
-import { countdown, results, sid, num, face } from './ui.js';
+import { Stage } from '../three/engine.js';
+import { arcade, in3d } from './shell.js';
 
-const NEED = 7;
-export const options = async () => [{ k: 't', label: 'Time', all: [['60', '1 minute'], ['120', '2 minutes'], ['180', '3 minutes']], v: '120' }];
+const N = 10, FADE = [0, 14, 12, 9], WELL = ['Blood donor, feels fine', 'Check-up before a small operation', 'Footballer, routine test', 'New nurse, first day at work'];
+const WHY = { // in plain words, for each kind of case
+  mag: ['HCO3- is too low: an acid has used it up.', 'The lungs help by blowing off CO2.'], man: ['HCO3- is too low: it has been lost or watered down.', 'The lungs help by blowing off CO2.'], mk: ['HCO3- is too high.', 'The lungs help a little by keeping CO2.'], raa: ['CO2 is too high: the breathing is too weak.', ''], rac: ['CO2 has been too high for a long time.', 'The kidneys help by keeping HCO3-.'], rka: ['CO2 is too low: the breathing is too fast.', ''], rkc: ['CO2 has been too low for days.', 'The kidneys help by letting HCO3- go.'],
+};
+/** One patient. Level 1: only one side is wrong. Level 2: the other side answers. Level 3: some are healthy. */
+export function patient(lv, rnd) {
+  const r = (a, b) => a + (b - a) * rnd();
+  if (lv === 3 && rnd() < .22) { for (;;) { const h0 = Math.round(r(23, 26)), c = Math.round(r(37, 43)), p = pH(h0, c); if (p > 7.365 && p < 7.435) return { kind: 'ok', type: 'ok', story: WELL[(rnd() * WELL.length) | 0], ph: p, hco3: h0, pco2: c }; } }
+  for (;;) { const q = makeCase(rnd); if (lv === 1) { if (q.type === 'rac' || q.type === 'rkc') continue; if (q.kind[0] === 'm') q.pco2 = Math.round(r(37, 42)); else q.hco3 = Math.round(r(23, 26)); if (q.kind === 'ma') q.hco3 = Math.round(r(10, 17)); q.ph = pH(q.hco3, q.pco2); } if (q.ph < 7.33 || q.ph > 7.47) return q; }
+}
+export const how = [
+  [() => h('span', { html: '<svg viewBox="0 0 96 84" width="96" height="84"><g stroke-linecap="round"><path d="M48 24v50M34 76h28" stroke="#dfeeea" stroke-width="5"/><path d="M16 34L80 16" stroke="#ffc23d" stroke-width="5"/></g><path d="M4 48a12 10 0 0 0 24 0z" fill="#ff6f8d"/><path d="M68 30a12 10 0 0 0 24 0z" fill="#5f9dff"/></svg>' }), 'Your blood is a balance. CO2 is an <b>acid</b>, HCO3- is a <b>base</b>. The needle shows the pH.'],
+  [() => h('span.mini-two', h('b.a', 'Too acid'), h('b.b', 'Too alkaline')), 'First tap: which way does it tip? Normal pH is 7.35 to 7.45.'],
+  [() => h('span.mini-two', h('b', 'Lungs'), h('b', 'Metabolism')), 'Second tap: who is to blame? The <b>lungs</b> rule over CO2. The <b>metabolism</b> rules over HCO3-.'],
+];
+export const options = async () => [];
+
 export function mount(host, room, o, api) {
-  const T = +o.t || 120, el = h('div.game.acid'), st = h('div.gstage', { 'data-c': 'blue' }), team = h('div.teams'), card = h('div.wrap.narrow.gas'); el.append(st, team, card); host.append(el); let stage, act, dead = false, going = false, ended = false, right = 0, wrong = 0, run = 0, t0 = 0, shown = '';
-  const side = (p) => room.state.g?.tm?.[sid(p.id)] ?? 0, meP = () => room.players().find((p) => p.me);
-  const next = () => { if (dead || ended) return; const c = makeCase(), B = Object.entries(KINDS).map(([k, t]) => h('button.btn', { type: 'button', onclick: () => pick(k) }, t)), foot = h('div'); let t = performance.now();
-    const pick = (k) => { const ok = k === c.kind; B.forEach((b, i) => { b.disabled = true; const id = Object.keys(KINDS)[i]; if (id === c.kind) b.classList.add('ok'); else if (id === k) b.classList.add('no'); }); ok ? right++ : wrong++; run = ok ? run + 1 : 0; ok ? sfx.ok() : sfx.bad(); if (act) act.kick = 1; room.setP({ r: right, w: wrong }); fill(foot, h('p.say', { html: chem(c.why) }), ok ? '' : h('button.btn.go', { type: 'button', style: { 'margin-top': '10px' }, onclick: next }, 'Next patient')); if (ok) setTimeout(next, 1100); };
-    const V = [['pH', c.ph.toFixed(2), c.ph < 7.35 || c.ph > 7.45], ['PCO2', c.pco2, c.pco2 < 35 || c.pco2 > 45], ['HCO3-', c.hco3, c.hco3 < 22 || c.hco3 > 26]]; fill(card, h('p.story', c.story), h('div.nums', V.map(([n, v, bad]) => h('div' + (bad ? '.off' : ''), h('b', v), h('span', { html: chem(n) })))), h('div.four', B), foot, right + wrong < 3 ? h('p.muted.small', { html: chem('Normal: pH 7.35 to 7.45, PCO2 35 to 45, HCO3- 22 to 26. Find what is wrong with the pH, then ask which number explains it.') }) : ''); };
-  // ---- leader
-  const ai = room.bots.map((b, i) => ({ b, r: 0, w: 0, t: 6 + i * 2 }));
-  const lead = setInterval(() => { if (dead) return; if (!room.isHost) { t0 = 0; return; } const g = room.state.g || {}, now = performance.now(); if (!g.ph) { const tm = {}; room.players().forEach((p, i) => { tm[sid(p.id)] = i % 2; }); t0 = now + 3300; room.setState({ g: { ph: 'ready', k: 0, left: T, tm } }); return; }
-    if (g.ph === 'ready') { t0 ||= now + 3300; if (now >= t0) room.setState({ g: { ...g, ph: 'go' } }); return; } if (g.ph !== 'go') return; t0 ||= now - (T - g.left) * 1000;
-    for (const a of ai) { a.t -= .25; if (a.t <= 0) { Math.random() < .7 ? a.r++ : a.w++; a.t = 5 + Math.random() * 6; room.bot(a.b.id, { r: a.r, w: a.w }); } }
-    const tm = { ...g.tm }, S = [0, 0], n = [0, 0]; room.players().forEach((p) => { if (tm[sid(p.id)] == null) tm[sid(p.id)] = n[0] > n[1] ? 1 : 0; const s = tm[sid(p.id)]; n[s]++; S[s] += num(p.P.r, 0, 999) - num(p.P.w, 0, 999) * .7; }); const k = clamp((S[1] / Math.max(1, n[1]) - S[0] / Math.max(1, n[0])) / NEED, -1, 1), left = Math.max(0, Math.ceil(T - (performance.now() - t0) / 1000));
-    if (Math.abs(k) >= 1 || !left) return room.setState({ g: { ...g, tm, ph: 'end', k, left } }); if (k !== g.k || left !== g.left) room.setState({ g: { ...g, tm, k: +k.toFixed(3), left } }); }, 250);
-  // ---- everyone
-  const onState = () => { const g = room.state.g || {}; if (act) act.k = num(g.k, -1, 1); draw(); if (g.ph === shown) return; if (g.ph === 'ready') { shown = 'ready'; countdown(el, 3); } if (g.ph === 'go') { shown = 'go'; if (!going) { going = true; next(); } } if (g.ph === 'end' && !ended) { ended = true; shown = 'end'; const mine = side(meP()), k = num(g.k, -1, 1), won = k === 0 ? null : k > 0 ? 1 : 0, R = room.players().map((p) => ({ n: p.n, a: p.a, me: p.me, score: num(p.P.r, 0, 999), detail: `${side(p) ? 'Base' : 'Acid'}, ${num(p.P.w, 0, 999)} wrong` })).sort((a, b) => b.score - a.score); results(el, room, api, { id: 'acid', title: won == null ? 'A buffered draw' : won === mine ? 'Your side wins' : 'The other side wins', sub: won == null ? 'Neither side moved the pH.' : `The patient ends ${Math.abs(k) >= 1 ? 'far' : 'a little'} into ${won ? 'alkalosis' : 'acidosis'}. You solved ${right} of ${right + wrong}.`, rows: R, score: right * 100 - wrong * 40 + (won === mine ? 200 : 0), win: won === mine && right > 2, extra: h('p', h('a', { href: '#l-water-3' }, 'Read the lesson on blood gases')) }); } };
-  const draw = () => { const g = room.state.g || {}, L = room.players(), k = num(g.k, -1, 1), col = (s) => h('div.team.t' + s, h('b', s ? 'Base' : 'Acid'), h('div', L.filter((p) => side(p) === s).slice(0, 8).map((p) => h('span', face(p, 30), h('small', num(p.P.r, 0, 999)))))); fill(team, col(0), h('div.clock', h('b', `${Math.floor(num(g.left, 0, 999, T) / 60)}:${String(num(g.left, 0, 999, T) % 60).padStart(2, '0')}`), h('small', `pH ${(7.4 + k * .3).toFixed(2)}`)), col(1)); };
-  const offs = [room.onState(onState), room.onPeers(draw)]; if (webgl()) { stage = new Stage(st); stage.show('duel').then((a) => { act = a; onState(); }); } else st.remove(); room.setP({ r: 0, w: 0 }); onState();
-  return { destroy() { dead = true; clearInterval(lead); offs.forEach((f) => f()); stage?.release(); el.remove(); } };
+  let c, Q = [], q, i = -1, stage, act = null, ph1 = '', open = '', t0 = 0, next = 0, raf = 0, right = 0, half = 0, run = 0, missed = []; const st = h('div.gstage', { 'data-c': 'blue' }), card = h('div.acard', { 'aria-live': 'polite' }), pad = h('div.apad'), bar = h('i'), fuse = h('div.pbar', bar);
+  const speed = () => 1 - clamp(((c.now() - t0) / 1000 - 2.5) / FADE[c.lv], 0, 1);
+  // a number with its healthy range in green
+  const gauge = (name, v, lo, hi, a, b, digits = 0) => { const X = (n) => clamp(((n - a) / (b - a)) * 100, 1, 99), off = v < lo ? 'too low' : v > hi ? 'too high' : 'normal'; return h('div.ag' + (off === 'normal' ? '' : '.off'), h('span', { html: chem(name) }), h('b', v.toFixed(digits)), c.lv < 3 ? h('div', { role: 'img', 'aria-label': off }, h('i', { style: { left: X(lo) + '%', width: X(hi) - X(lo) + '%' } }), h('em', { style: { left: X(v) + '%' } })) : h('small', `normal ${lo} to ${hi}`), c.lv === 1 ? h('small', off) : null); };
+  const nums = (x) => h('div.ags' + (c.lv === 3 ? '.bare' : ''), gauge('pH', x.ph, 7.35, 7.45, 6.95, 7.75, 2), gauge('CO2', x.pco2, 35, 45, 10, 86), gauge('HCO3-', x.hco3, 22, 26, 2, 46));
+  const btn = (cls, t, s, f) => h('button.abtn' + cls, { type: 'button', onclick: (e) => f(e.currentTarget) }, h('b', t), s ? h('small', { html: chem(s) }) : null);
+  function first() { open = 'tilt'; t0 = c.now(); fuse.hidden = false; fill(card, h('p.story', q.story), nums(q), h('p.aq', 'Is this blood…')); fill(pad, btn('.a', 'Too acid', 'pH under 7.35', (b) => tilt('a', b)), c.lv === 3 ? btn('.n', 'Normal', '', (b) => tilt('n', b)) : null, btn('.b', 'Too alkaline', 'pH over 7.45', (b) => tilt('k', b))); pad.className = 'apad' + (c.lv === 3 ? ' three' : ''); }
+  async function step() { clearTimeout(next); i++; if (i >= Q.length) return c.finish(); q = Q[i]; ph1 = ''; c.hud.label(`${i + 1} of ${Q.length}`); c.lv === 3 ? act?.set() : act?.set(q.ph, q.pco2, q.hco3); first(); }
+  const truth = () => (q.kind === 'ok' ? 'n' : q.kind[1]), gain = (part, b) => { c.add((c.cap / Q.length) * part * (.7 + .3 * speed()), b); };
+  function tilt(k, b) {
+    if (open !== 'tilt') return; const ok = k === truth(); ph1 = ok ? 'ok' : 'no'; if (c.lv === 3) act?.set(q.ph, q.pco2, q.hco3); if (ok) { sfx.note(run); gain(q.kind === 'ok' ? 1 : .4, b); } else { sfx.bad(); navigator.vibrate?.(60); }
+    if (q.kind === 'ok') return done(ok, ok ? '' : `The pH is ${q.ph.toFixed(2)}.`); open = 'who'; t0 = c.now(); const acid = truth() === 'a'; fill(card, h('p.story', q.story), nums(q), h('p.aq' + (ok ? '.yes' : '.not'), ok ? `Yes, too ${acid ? 'acid' : 'alkaline'}. Who is to blame?` : `No: a pH of ${q.ph.toFixed(2)} is too ${acid ? 'acid' : 'alkaline'}. Who is to blame?`)); fill(pad, btn('.l', 'The lungs', 'the CO2 side is wrong', (x) => who('r', x)), btn('.m', 'The metabolism', 'the HCO3- side is wrong', (x) => who('m', x))); pad.className = 'apad';
+  }
+  function who(k, b) { if (open !== 'who') return; const ok = k === q.kind[0]; if (ok) { sfx.note(run + 1); gain(.6, b); } else { sfx.bad(); navigator.vibrate?.(60); } done(ok, ''); }
+  function done(ok, lead) {
+    open = ''; fuse.hidden = true; const all = ok && ph1 === 'ok'; if (all) { right++; run++; } else { run = 0; missed.push(q); if (ok || ph1 === 'ok') half++; } c.streak(run); c.progress((i + 1) / Q.length); const W = WHY[q.type], both = q.kind !== 'ok' && (q.pco2 < 35 || q.pco2 > 45) && (q.hco3 < 22 || q.hco3 > 26), acid = truth() === 'a', hint = both ? (q.kind[0] === 'm' ? `The CO2 cannot be guilty: ${q.pco2 < 35 ? 'low CO2 makes blood alkaline' : 'high CO2 makes blood acid'}, not ${acid ? 'acid' : 'alkaline'}.` : `The HCO3- cannot be guilty: ${q.hco3 > 26 ? 'more base makes blood alkaline' : 'less base makes blood acid'}, not ${acid ? 'acid' : 'alkaline'}.`) : '';
+    const text = q.kind === 'ok' ? `${lead} All three numbers are normal.` : `${W[0]}${both && ok ? ' ' + W[1] : ''}${!ok && hint ? ' ' + hint : ''}`; fill(card, h('p.story', q.story), nums(q), h('p.adx' + (all ? '.yes' : ''), icon(ok ? 'check' : 'bulb', 22), h('b', q.kind === 'ok' ? 'Healthy blood' : KINDS[q.kind])), h('p.awhy', { html: chem(text.trim()) }));
+    const n = h('button.btn.go.full.pnext', { type: 'button', onclick: () => { n.disabled = true; step(); } }, i + 1 < Q.length ? 'Next patient' : 'See the result'); fill(pad, n); pad.className = 'apad one'; if (ok) { const ms = clamp(1900 + text.length * 40, 2800, 8000); n.style.setProperty('--t', ms / 1000 + 's'); n.classList.add('auto'); next = setTimeout(step, ms); }
+  }
+  const tick = () => { raf = requestAnimationFrame(tick); if (open) bar.style.transform = `scaleX(${speed()})`; };
+
+  return arcade(host, room, o, api, {
+    id: 'acid', how, grace: 45,
+    async load(x) { c = x; Q = []; for (const seen = new Set(); Q.length < N;) { const p = patient(c.lv, c.rnd); if (seen.has(p.story) && seen.size < 14) continue; seen.add(p.story); Q.push(p); } fill(c.area, st, fuse, card, pad); fuse.hidden = true; fill(card, h('p.story', ['', 'Caught early: only one side of the balance has changed', 'The healthy side now tries to help', 'Emergency room: be quick'][c.lv])); if (in3d()) { stage = new Stage(st); await Promise.race([stage.show('scale').then((a) => { act = a; }), new Promise((r) => { setTimeout(r, 9000); })]); if (c.dead) return; } else st.remove(); raf = requestAnimationFrame(tick); },
+    async teach() {
+      q = { story: 'Ada holds her breath', kind: 'ra', type: 'raa', ph: 7.2, pco2: 66, hco3: 25 }; act?.set(); fill(card, h('p.story', 'Healthy blood'), nums({ ph: 7.4, pco2: 40, hco3: 24 })); fill(pad); await c.coach({ text: 'This is healthy blood. <b>CO2</b>, an acid, and <b>HCO3-</b>, a base, keep the balance. All three numbers are normal.', at: () => card, top: true });
+      act?.set(7.2, 66, 25); let ok = false; const wait = (k) => () => { if (k) ok = true; else c.say('Look at the needle', '', 1500); }; fill(card, h('p.story', q.story), nums(q), h('p.aq', 'Is this blood…')); fill(pad, btn('.a', 'Too acid', 'pH under 7.35', wait(true)), btn('.b', 'Too alkaline', 'pH over 7.45', wait(false))); await c.coach({ text: 'Ada holds her breath. CO2 cannot leave, and the acid side gets heavy. Which way does the balance tip?', at: () => pad.firstChild, until: () => ok, top: true });
+      ok = false; fill(card, h('p.story', q.story), nums(q), h('p.aq.yes', 'Yes, too acid. Who is to blame?')); fill(pad, btn('.l', 'The lungs', 'the CO2 side is wrong', wait(true)), btn('.m', 'The metabolism', 'the HCO3- side is wrong', () => c.say('HCO3- is normal. Look at the other number', '', 1900))); await c.coach({ text: 'CO2 is too high, HCO3- is normal. CO2 belongs to the <b>lungs</b>.', at: () => pad.firstChild, until: () => ok, top: true });
+      await c.coach({ text: 'That is a <b>respiratory acidosis</b>. Respiratory means the lungs, metabolic means everything else. Ten patients are waiting.', label: 'Start', top: true }); act?.set();
+    },
+    play() { i = -1; right = half = run = 0; missed = []; step(); },
+    recap() { clearTimeout(next); const kinds = [...new Set(missed.map((m) => m.type))].slice(0, 4), notes = kinds.map((k) => { const m = missed.find((x) => x.type === k); return k === 'ok' ? 'If all three numbers are normal, leave the patient in peace.' : `<b>${KINDS[m.kind]}.</b> ${m.story}: ${WHY[k].join(' ').trim()}`; }); if (!notes.length) notes.push('The trick for every blood gas: look at the pH first. Then ask which number pushes in the same direction. That one is to blame, the other only helps.'); else if (c.lv > 1) notes.push('When both numbers are wrong: the one that pushes the same way as the pH is to blame. The other is only helping.'); return { line: `${right} of ${N} patients solved${half ? `, ${half} half right` : ''}.`, title: missed.length ? 'Look at these again' : 'Worth remembering', notes, lesson: ['#l-water-3', 'Read the lesson: blood gases'] }; },
+    stop() { clearTimeout(next); cancelAnimationFrame(raf); stage?.release(); },
+  });
 }

@@ -1,5 +1,5 @@
 // Tissues: the scale between an organ and a molecule. Each scene is one sculpted model, a few views (cues) and streams of moving molecules.
-import { T, V, plastic, waxy, glow, Beads } from './engine.js';
+import { T, V, plastic, waxy, Beads } from './engine.js';
 import { makeBody, CELLS } from './tissue.js';
 import { lerp, clamp } from '../lib/dom.js';
 

@@ -18,7 +18,8 @@ export function webgl() {
     const canvas = h('canvas.gl', { tabIndex: 0, role: 'img', 'aria-label': '3D model. Drag to turn it, pinch or scroll to zoom.' });
     R = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
     R.toneMapping = T.NeutralToneMapping; R.toneMappingExposure = 1.06; R.outputColorSpace = T.SRGBColorSpace;
-    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); });
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); }); // a phone may take the picture away while the page is in the background, and the light with it
+    canvas.addEventListener('webglcontextrestored', () => { ENV = studio(R); if (owner) owner.scene.environment = ENV; });
     ENV = studio(R);
   } catch (e) { broken = true; R = null; }
   return R;
@@ -82,7 +83,7 @@ export function buildMolecule(m, { fill = false, hideH = false, carbon, scale = 
 
 // ---- stage ----------------------------------------------------------------------------------------------------
 const SCENES = { models: () => import('./scenes-models.js'), proc: () => import('./scenes-proc.js'), body: () => import('./scenes-body.js'), tissue: () => import('./scenes-tissue.js'), props: () => import('./scenes-props.js'), chem: () => import('./scenes-chem.js'), games: () => import('./scenes-games.js') };
-const WHERE = { body: 'body', hero: 'body', organ: 'body', bone: 'body', atlas: 'body', nephron: 'tissue', villus: 'tissue', gutcell: 'tissue', lobule: 'tissue', islet: 'tissue', alveolus: 'tissue', synapse: 'tissue', nerve: 'tissue', sarcomere: 'tissue', prop: 'props', mols: 'chem', path: 'chem', water: 'chem', viewer: 'chem', run: 'games', duel: 'games', fold: 'proc', hb: 'proc', blood: 'proc', chain: 'proc', atps: 'proc', membrane: 'proc', glycogen: 'proc', fatdrop: 'proc', beta: 'proc', dna: 'proc' };
+const WHERE = { body: 'body', hero: 'body', organ: 'body', bone: 'body', atlas: 'body', nephron: 'tissue', villus: 'tissue', gutcell: 'tissue', lobule: 'tissue', islet: 'tissue', alveolus: 'tissue', synapse: 'tissue', nerve: 'tissue', sarcomere: 'tissue', prop: 'props', mols: 'chem', path: 'chem', water: 'chem', viewer: 'chem', scale: 'games', fold: 'proc', hb: 'proc', blood: 'proc', chain: 'proc', atps: 'proc', membrane: 'proc', glycogen: 'proc', fatdrop: 'proc', beta: 'proc', dna: 'proc' };
 
 export class Stage {
   /** host: element to fill. opts: scrollThrough (vertical swipes scroll the page), padTop (pixels hidden by a bar), poster (picture shown until the first model is ready), centre (function giving where the middle of the scene sits, .5 is the middle of the box), labelTop (function: no label above this height) */

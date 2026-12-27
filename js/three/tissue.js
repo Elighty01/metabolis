@@ -2,7 +2,7 @@
 // Every layer is one mesh whose vertices know which part they belong to. A small texture holds the state of each part
 // (solid, ghost, lit, dimmed), so hundreds of muscles and bones can be shown, peeled or picked without extra meshes.
 import { T, V, loadRaw, lite as light } from './engine.js';
-import { clamp, lerp } from '../lib/dom.js';
+import { clamp } from '../lib/dom.js';
 
 // colour, roughness and wetness of every tissue
 const LOOK = {

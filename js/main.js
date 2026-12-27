@@ -1,7 +1,7 @@
 // Starts the app: reads the address (#l-glycolysis-2), loads the view for it, and puts it on the page.
-import { h, icon, $, $$, toast, sheet, fill } from './lib/dom.js';
-import { boot, lessonMeta, module } from './lib/content.js';
-import { store, connectCloud, rank } from './lib/store.js';
+import { h, $, $$, toast, sheet, fill } from './lib/dom.js';
+import { boot } from './lib/content.js';
+import { store, connectCloud } from './lib/store.js';
 import { sfx } from './lib/sfx.js';
 import { inClaude } from './lib/caps.js';
 import { newBadges } from './lib/badges.js';
@@ -10,7 +10,7 @@ import { SITE, RANKS } from './config.js';
 const learn = () => import('./views/learn.js'), lib = () => import('./views/library.js'), play = () => import('./views/play.js'), me = () => import('./views/me.js');
 const ROUTES = {
   home: [learn, 'homeView'], m: [learn, 'moduleView'], quiz: [learn, 'quizView'], sheet: [learn, 'sheetView'], daily: [learn, 'dailyView'], l: [() => import('./views/lesson.js'), 'lessonView'],
-  lab: [lib, 'labView'], mol: [lib, 'molView'], path: [lib, 'pathView'], play: [play, 'playView'], game: [play, 'gameView'], room: [play, 'roomView'],
+  lab: [lib, 'labView'], mol: [lib, 'molView'], path: [lib, 'pathView'], play: [play, 'playView'], game: [play, 'gameView'], room: [play, 'roomView'], board: [() => import('./views/board.js'), 'boardView'],
   review: [() => import('./views/review.js'), 'reviewView'], me: [me, 'meView'], about: [me, 'aboutView'], body: [() => import('./views/body.js'), 'bodyView'], words: [() => import('./views/words.js'), 'wordsView'],
 };
 const app = $('#app'), scrolls = new Map(), trail = [];
@@ -39,7 +39,7 @@ store.sub(() => { settings(); dot(); clearTimeout(checking); checking = setTimeo
 store.onAward(({ n, why, up }) => {
   toast(`+${n} ${why ? why.toLowerCase() : 'points'}`, 'xp'); if (!up) return;
   sfx.win(); const i = RANKS.findIndex((r) => r[1] === up);
-  setTimeout(() => { if (document.querySelector('dialog[open]')) return toast(`New rank: ${up}`); sheet(h('div.rankup', h('img', { src: 'assets/img/room.webp', alt: '' }), h('h2', `You are now: ${up}`), h('p', RANKS[i + 1] ? `Next comes ${RANKS[i + 1][1].toLowerCase()}, ${RANKS[i + 1][0] - store.s.xp} points away.` : 'There is nothing bigger. You have built the whole human.'), h('button.btn.go.full', { type: 'button', onclick: (e) => e.currentTarget.closest('dialog').querySelector('.sheet-x').click() }, 'Carry on')), { label: 'New rank' }); }, 900);
+  setTimeout(() => { if (document.querySelector('dialog[open], .arena')) return toast(`New rank: ${up}`); sheet(h('div.rankup', h('img', { src: 'assets/img/room.webp', alt: '' }), h('h2', `You are now: ${up}`), h('p', RANKS[i + 1] ? `Next comes ${RANKS[i + 1][1].toLowerCase()}, ${RANKS[i + 1][0] - store.s.xp} points away.` : 'There is nothing bigger. You have built the whole human.'), h('button.btn.go.full', { type: 'button', onclick: (e) => e.currentTarget.closest('dialog').querySelector('.sheet-x').click() }, 'Carry on')), { label: 'New rank' }); }, 900);
 });
 settings();
 try {

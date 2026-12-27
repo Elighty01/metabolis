@@ -6,6 +6,8 @@ export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const shuffle = (a, rnd = Math.random) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export const rng = (seed) => { let s = seed >>> 0 || 1; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+/** A steady number from a text, for seeds. */
+export const hashOf = (t) => { let k = 2166136261; for (const c of String(t)) k = Math.imul(k ^ c.codePointAt(0), 16777619); return k >>> 0; };
 export const plural = (n, w, p) => `${n} ${n === 1 ? w : p || w + 's'}`;
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 export const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -4,7 +4,6 @@ import { markdown, plain } from '../lib/md.js';
 import { lesson, lessonMeta, pathways, molecules, molNames } from '../lib/content.js';
 import { store } from '../lib/store.js';
 import { sfx } from '../lib/sfx.js';
-import { cap, inClaude } from '../lib/caps.js';
 import { read, stopReading } from '../lib/speak.js';
 import { questionCard } from './question.js';
 import { Stage, webgl } from '../three/engine.js';

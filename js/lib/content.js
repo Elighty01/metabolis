@@ -16,6 +16,8 @@ export const lessonMeta = (key) => index.lessons.find((l) => l.key === key);
 export const lesson = (key) => get('L' + key, async () => parseLesson(await text(`content/${key}.md`)));
 export const quizBank = (id) => get('Q' + id, async () => parseLesson(await text(`content/${id}/quiz.md`)).nodes.filter((n) => n.t === 'question'));
 export const pathways = () => json('content/pathways.json');
+/** What each enzyme does, what has to happen at each step, and the pathways that make one round of Pathway Builder. */
+export const enzymes = () => json('content/enzymes.json');
 export const spriteList = () => json('content/sprites.json');
 export const words = () => json('content/words.json');
 export const anatomy = () => json('content/body.json');

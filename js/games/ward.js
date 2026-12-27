@@ -1,33 +1,65 @@
-// Ward Round: a team solves patients with a shared purse of test credits.
-//   g = { ph: 'work' | 'end', c case number, order: [case ids], r: [tests done], cr credits, dx chosen answer, sc team score, ok solved }   P = { v: my vote, c: case number }
-import { h, icon, rng, shuffle, chem, fill } from '../lib/dom.js';
-import { cases, molecules, molNames } from '../lib/content.js';
+// Ward Round. Three patients. Every test costs points, a wrong diagnosis costs more, and a book says what each disease looks like, so the
+// round can be solved by comparing results with the book. In a room everybody has the same patients and works alone.
+import { h, fill, icon, chem, shuffle } from '../lib/dom.js';
+import { cases } from '../lib/content.js';
 import { sfx } from '../lib/sfx.js';
-import { Stage, webgl } from '../three/engine.js';
-import { results, num, face } from './ui.js';
+import { Stage } from '../three/engine.js';
+import { arcade, in3d } from './shell.js';
 
-const CR = 6;
-export const options = async () => [{ k: 'n', label: 'Patients', all: [['1', '1'], ['3', '3'], ['5', '5']], v: '3' }];
+const N = 3, UNIT = [0, .05, .06, .09], WRONG = .35, LEAST = .1; // what one unit of test and one wrong diagnosis cost, as a part of what a patient is worth
+export const how = [
+  [() => h('span.mini-bed', icon('steth', 46)), 'Read what happened to the patient. The first clues are in the story.'],
+  [() => h('span.mini-two', h('b', 'Sugar ', h('u', '−10')), h('b', 'Scan ', h('u', '−30'))), 'Order tests. Each one <b>costs points</b>, so ask only for what helps you.'],
+  [() => h('span.mini-two', h('b.b', 'Name the disease')), 'Compare the results with the book, then name the disease. A wrong name costs a lot.'],
+];
+export const options = async () => [];
+/** What a patient is still worth. */
+export const worth = (V, lv, units, wrong) => Math.max(V * LEAST, V * (1 - units * UNIT[lv] - wrong * WRONG));
+
 export function mount(host, room, o, api) {
-  const el = h('div.game.ward'), st = h('div.gstage'), body = h('div.wrap.narrow'); el.append(st, body); host.append(el); let dead = false, C = null, stage, act, ended = false, seen = 0, shown = -1; const N = +o.n || 3, g = () => room.state.g || {}, cur = () => C.find((c) => c.id === g().order?.[g().c]), team = () => room.players().filter((p) => !p.bot);
-  const start = (c, base) => ({ ph: 'work', c, r: [], cr: CR, dx: null, ...base }), votes = () => { const G = g(), V = {}; team().forEach((p) => { if (p.P?.c === G.c && Number.isInteger(p.P.v)) (V[p.P.v] ??= []).push(p); }); return V; };
-  const order = (i) => { const G = g(), c = cur(), t = c?.tests[i]; if (!room.isHost || G.ph !== 'work' || !t || G.r.includes(i) || t[1] > G.cr) return; room.setState({ g: { ...G, r: [...G.r, i], cr: G.cr - t[1] } }); };
-  const decide = () => { const G = g(), V = votes(), best = Object.entries(V).sort((a, b) => b[1].length - a[1].length)[0]; if (!room.isHost || G.ph !== 'work' || !best) return; const dx = +best[0], ok = dxs()[dx]?.i === 0; room.setState({ g: { ...G, ph: 'end', dx, sc: (G.sc || 0) + (ok ? 50 + G.cr * 10 : 0), ok: (G.ok || 0) + (ok ? 1 : 0) } }); };
-  const dxs = () => shuffle(cur().dx.map((t, i) => ({ t, i })), rng((o.seed || 1) + g().c * 97)), vote = (i) => { sfx.tap(); room.setP({ c: g().c, v: i }); const n = team().length; if (room.isHost && n === 1) return; if (room.isHost && Object.values(votes()).flat().length >= n) setTimeout(decide, 500); };
-  function draw() {
-    if (dead || !C) return; const G = g(); if (!G.ph) { if (room.isHost) room.setState({ g: start(0, { order: shuffle(C.map((c) => c.id), rng(o.seed || Date.now())).slice(0, N), sc: 0, ok: 0 }) }); return; } if (G.ph === 'over') return finish(G); const c = cur(); if (!c) return;
-    if (shown !== G.c) { shown = G.c; seen = 0; act?.seen?.(); stage?.clearLabels(); stage?.view({ r: 4.7, at: [0, 4.75, 0], dir: [.1, .06, 1] }); host.scrollTo({ top: 0 }); } if (G.r.length > seen) { const t = c.tests[G.r[G.r.length - 1]]; seen = G.r.length; t[3] ? sfx.coin() : sfx.tick(); if (t[3]) act?.focusOn?.(c.organs.join(',')); }
-    const V = votes(), D = dxs(), me = team().find((p) => p.me), mine = me?.P?.c === G.c ? me.P.v : null, over = G.ph === 'end', right = D.findIndex((d) => d.i === 0), solo = team().length === 1;
-    fill(body, h('div.row.rhead', h('b', `Patient ${G.c + 1} of ${G.order.length}`), h('span.grow'), over ? null : h('div.purse', { role: 'img', 'aria-label': `${G.cr} credits left` }, Array.from({ length: CR }, (_, i) => h('i' + (i < G.cr ? '.on' : ''))), h('span', `${G.cr} left`))), h('h1', c.title), h('p.sum', c.who), h('p', { html: chem(c.story) }),
-      G.r.length ? h('div.tests', G.r.map((i) => h('div' + (c.tests[i][3] ? '.key' : ''), h('b', c.tests[i][0]), h('span', { html: chem(c.tests[i][2]) })))) : null,
-      over ? null : [h('h2', 'Order a test'), h('div.seg', c.tests.map((t, i) => (G.r.includes(i) ? null : h('button', { type: 'button', disabled: t[1] > G.cr, onclick: () => { room.isHost ? order(i) : room.send('test', i); sfx.tap(); } }, `${t[0]} `, h('small', t[1])))))],
-      h('h2', over ? (G.dx === right ? 'Right diagnosis' : 'Not this time') : solo ? 'Your diagnosis' : 'Vote on the diagnosis'), h('div.opts', D.map((d, i) => h('button.opt' + (over ? (i === right ? '.right' : i === G.dx ? '.wrong' : '') : i === mine ? '.sel' : ''), { type: 'button', disabled: over, onclick: () => { vote(i); draw(); } }, h('span.m', over && i === right ? icon('check', 16) : over && i === G.dx ? icon('close', 16) : null), h('span.grow', d.t), (V[i] || []).length && !solo ? h('span.vs', V[i].map((p) => face(p, 26))) : null))),
-      over ? [h('div.verdict' + (G.dx === right ? '.good' : '.poor'), { style: { 'margin-top': '14px' } }, h('h4', G.dx === right ? `${50 + G.cr * 10} points, ${G.cr} credits unspent` : `It was ${low(c.dx[0])}`), h('p', { html: chem(c.why) }), h('p', h('b', 'What to do: '), h('span', { html: chem(c.act) })), h('p', h('a', { href: '#mol-' + c.mol, target: room.kind === 'solo' ? '' : '_blank' }, `Look at the molecule: ${low(molNames[c.mol] || c.mol)}`))), room.isHost ? h('button.btn.go.big.full', { type: 'button', style: { 'margin-top': '14px' }, onclick: () => (G.c + 1 >= G.order.length ? room.setState({ g: { ...G, ph: 'over' } }) : room.setState({ g: start(G.c + 1, { order: G.order, sc: G.sc, ok: G.ok }) })) }, G.c + 1 >= G.order.length ? 'See the result' : 'Next patient', icon('next', 20)) : h('p.muted', { style: { 'margin-top': '12px' } }, 'The next patient is on the way.')]
-        : room.isHost ? h('button.btn.go.big.full', { type: 'button', style: { 'margin-top': '14px' }, disabled: !Object.keys(V).length, onclick: decide }, solo ? 'Make the diagnosis' : 'Decide by majority') : h('p.muted', { style: { 'margin-top': '12px' } }, 'The answer with most votes counts.'));
-    if (over && draw.end !== G.c) { draw.end = G.c; G.dx === right ? sfx.win() : sfx.bad(); act?.focusOn?.(c.organs.join(',')); }
+  let c, Q = [], q, i = -1, stage, act = null, done = [], units = 0, wrong = [], view = 'tests', open = false, solved = 0, log = [], cheap = 0, hook = null; const st = h('div.gstage'), body = h('div.wbody'), foot = h('div.wfoot');
+  const V = () => c.cap / N, now = () => worth(V(), c.lv, units, wrong.length), low = (n) => (/^[A-Z][a-z]/.test(n) ? n[0].toLowerCase() + n.slice(1) : n), cost = (t) => Math.round(V() * t[1] * UNIT[c.lv]);
+  const results = (fresh) => (done.length ? h('ul.wres', done.map((k, n) => h('li' + (q.tests[k][3] ? '.tell' : '') + (fresh && n === done.length - 1 ? '.new' : ''), h('b', q.tests[k][0]), h('span', { html: chem(q.tests[k][2]) })))) : null);
+  const worthTag = () => h('span.wtag', { 'aria-live': 'polite' }, h('b', Math.round(now())), ' points');
+  const about = () => [h('div.whead', h('h2', q.title), worthTag()), h('p.wwho', q.who), h('p', { html: chem(q.story) })];
+  function tests(fresh) {
+    view = 'tests'; const left = q.tests.map((t, k) => [t, k]).filter(([, k]) => !done.includes(k));
+    fill(body, about(), results(fresh), h('h3', done.length ? 'Another test?' : 'Which test first?'), h('div.wtests', left.map(([t, k]) => h('button', { type: 'button', 'data-k': k, onclick: (e) => order(k, e.currentTarget) }, h('span', t[0]), h('small', '−' + cost(t))))));
+    fill(foot, h('button.btn.go.big.full', { type: 'button', disabled: !done.length, onclick: () => { sfx.tap(); name(); } }, done.length ? 'Name the disease' : 'Order at least one test')); if (fresh) body.querySelector('.wres')?.lastChild?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
-  const low = (n) => (/^[A-Z][a-z]/.test(n) ? n[0].toLowerCase() + n.slice(1) : n);
-  function finish(G) { if (ended) return; ended = true; const T = team(), n = G.order.length; results(el, room, api, { id: 'ward', team: true, title: G.ok === n ? 'Every patient solved' : `${G.ok} of ${n} solved`, sub: `${num(G.sc, 0, 9999)} points. ${G.ok === n ? 'Fewer tests would score even higher.' : 'Read the lesson behind the ones you missed.'}`, rows: T.map((p) => ({ n: p.n, a: p.a, me: p.me, score: '' })), score: num(G.sc, 0, 9999), win: G.ok * 2 > n }); }
-  const offs = [room.onState(draw), room.onPeers(draw), room.on('test', (i) => order(num(i, 0, 20)))]; (async () => { [C] = await Promise.all([cases(), molecules()]); if (dead) return; if (webgl()) { stage = new Stage(st); act = await stage.show('body'); if (dead) return; if (act) { act.start = () => {}; stage.clearLabels(); } } else st.remove(); draw(); })();
-  return { destroy() { dead = true; offs.forEach((f) => f()); stage?.release(); el.remove(); } };
+  function order(k, b) { if (!open || done.includes(k)) return; const was = now(); done.push(k); units += q.tests[k][1]; const t = q.tests[k]; t[3] ? sfx.coin() : sfx.tick(); if (t[3]) act?.focusOn?.(q.organs.join(',')); float(b, now() - was); tests(true); hook?.('test', k); }
+  const float = (b, d) => { const r = b.getBoundingClientRect(), g = c.root.getBoundingClientRect(), n = h('span.plus.minus', '−' + Math.round(-d)); n.style.left = r.left - g.left + r.width / 2 + 'px'; n.style.top = r.top - g.top + 'px'; c.root.append(n); setTimeout(() => n.remove(), 950); };
+  function name() {
+    view = 'name'; fill(body, h('div.whead', h('h2', 'What does the patient have?'), worthTag()), h('p.wwho', q.who), h('p', { html: chem(q.story) }), results(), h('div.wdx', q.opt.map((d) => h('button' + (wrong.includes(d.i) ? '.bad' : ''), { type: 'button', disabled: wrong.includes(d.i), 'data-i': d.i, onclick: () => pick(d) }, h('b', d.t), c.lv < 3 || hook || wrong.includes(d.i) ? h('span', { html: chem(d.book) }) : null))));
+    fill(foot, h('button.btn.big.full', { type: 'button', onclick: () => { sfx.tap(); tests(); } }, icon('back', 20), 'Order another test')); body.scrollTo({ top: 0 }); body.querySelector('.wdx').scrollIntoView({ block: 'nearest' });
+  }
+  function pick(d) {
+    if (!open || wrong.includes(d.i)) return; if (d.i === 0) { const p = now(); solved++; c.add(p, [innerWidth / 2, innerHeight / 2]); if (units <= 2 && !wrong.length) cheap++; hook?.('dx', 0); if (!hook) over(true, p); return; }
+    wrong.push(d.i); sfx.bad(); navigator.vibrate?.(80); hook?.('dx', d.i); if (wrong.length >= 2) return over(false, 0); c.say(`Not ${low(d.t)}. Compare again`, 'bad', 2400); name();
+  }
+  function over(ok, p) {
+    open = false; c.say(''); log.push({ q, ok }); c.progress((i + 1) / N); ok ? sfx.win() : sfx.lose(); act?.focusOn?.(q.organs.join(',')); const key = q.tests.filter((t) => t[3]).map((t) => low(t[0]));
+    fill(body, h('p.wok' + (ok ? '' : '.no'), icon(ok ? 'check' : 'bulb', 24), ok ? `Right. ${Math.round(p)} points` : 'It was this one'), h('h2', q.dx[0]), h('p', { html: chem(q.why) }), h('p', h('b', 'What to do: '), h('span', { html: chem(q.act) })), h('p.wwho', `The ${key.length > 1 ? 'tests that decide' : 'test that decides'}: ${key.length > 1 ? key.slice(0, -1).join(', ') + ' and ' + key[key.length - 1] : key[0]}.`)); fill(foot, h('button.btn.go.big.full', { type: 'button', onclick: (e) => { e.currentTarget.disabled = true; step(); } }, i + 1 < N ? 'Next patient' : 'See the result')); body.scrollTo({ top: 0 });
+  }
+  function put(x) { q = x; done = []; units = 0; wrong = []; open = true; act?.seen?.(); if (act) { stage.clearLabels(); act.B?.show?.(null); stage.view({ box: [2.1, 2.7], at: [0, 5.6, 0], dir: [.1, .06, 1] }, i > 0 ? .8 : 0); } tests(); body.scrollTo({ top: 0 }); }
+  const step = () => { i++; if (i >= N) return c.finish(); c.hud.label(`Patient ${i + 1} of ${N}`); put(Q[i]); };
+  /** The names to choose from: three for students, else five, in an order that is the same for everyone. */
+  const opts = (k, n, rnd) => shuffle([0, ...shuffle([1, 2, 3, 4], rnd).slice(0, n - 1)], rnd).map((x) => ({ i: x, t: k.dx[x], book: k.book[x] }));
+
+  return arcade(host, room, o, api, {
+    id: 'ward', how, grace: 90,
+    async load(x) {
+      c = x; fill(c.area, st, body, foot); const C = await cases(); if (c.dead) return; const n = c.lv === 1 ? 3 : 5, all = C.filter((k) => !k.nogame), L = shuffle(all.filter((k) => k.id !== 'dka' || !(o.daily || (c.first && c.solo))), c.rnd); Q = L.slice(0, N).map((k) => ({ ...k, opt: opts(k, n, c.rnd) })); hook = null; c.demo = all.find((k) => k.id === 'dka'); fill(body, h('h2', 'The ward is waiting'), h('p', 'Three patients came in this morning.'));
+      if (in3d()) { stage = new Stage(st); await Promise.race([stage.show('body').then((a) => { act = a; if (a) { a.start = () => {}; a.pick = () => {}; stage.clearLabels(); stage.view({ box: [2.1, 2.7], at: [0, 5.6, 0], dir: [.1, .06, 1] }, 0); } }), new Promise((r) => { setTimeout(r, 9000); })]); } else st.remove();
+    },
+    async teach() {
+      let got = -1, dx = -1; hook = (k, v) => { if (k === 'test') got = v; else dx = v; }; const D = c.demo; put({ ...D, opt: [2, 0, 4].map((x) => ({ i: x, t: D.dx[x], book: D.book[x] })) }); const T = (n) => body.querySelector(`[data-k="${D.tests.findIndex((t) => t[0] === n)}"]`), up = (e) => { e?.scrollIntoView({ block: 'center' }); return e; };
+      await c.coach({ text: 'A girl of 16: thirst, weight loss, sweet breath. Every test costs points, so begin with the one that tells most. Order <b>blood glucose</b>.', at: () => T('Blood glucose'), until: () => got >= 0, top: true }); await c.coach({ text: 'The answer is above, with the normal range. She is worth fewer points now, but you know more. Order <b>blood ketones</b> too.', at: () => T('Blood ketones'), until: () => done.length > 1, top: true });
+      await c.coach({ text: 'High sugar and high ketones. That is enough. <b>Name the disease</b>.', at: () => foot.firstChild, until: () => view === 'name', top: true }); await c.coach({ text: 'Under each name the book says what it looks like. Which one fits both results?', at: () => up(body.querySelector('[data-i="0"]')) && null, until: () => dx === 0, top: true });
+      await c.coach({ text: `Yes, <b>ketoacidosis</b>. No insulin, so the liver turns fat into acid ketones. ${c.lv === 3 ? 'At this level you get the names only, without the book. ' : ''}Three patients are waiting for you.`, label: 'Start', top: true }); hook = null; open = false; solved = 0; cheap = 0; fill(body); fill(foot);
+    },
+    play() { hook = null; i = -1; solved = cheap = 0; log = []; step(); },
+    recap() { const miss = log.filter((x) => !x.ok), notes = (miss.length ? miss : log).map(({ q: k }) => `<b>${k.dx[0]}.</b> ${k.why}`); return { line: `${solved} of ${N} patients solved${cheap ? `, ${cheap} of them with hardly any tests` : ''}.`, title: miss.length ? 'Read these again' : 'Your patients', notes, lesson: log.length ? ['#l-' + (miss[0] || log[0]).q.lesson.replace('/', '-'), `Read the lesson on ${low((miss[0] || log[0]).q.dx[0]).replace(/ \(.*\)/, '')}`] : ['#play', 'All games'] }; },
+    stop() { stage?.release(); },
+  });
 }

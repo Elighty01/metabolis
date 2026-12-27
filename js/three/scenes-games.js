@@ -1,57 +1,36 @@
-// Scenes used only by games: the vessel of Enzyme Run and the tug of war of Acid-Base Duel.
-import { T, V, plastic, waxy, glow, ghostly, Beads, buildMolecule, loadModel } from './engine.js';
-import { clamp, lerp } from '../lib/dom.js';
+// A scene used only by a game: the balance behind "Acid or Base?".
+// Blood is a balance. CO2 is the acid on the left, bicarbonate the base on the right, and the needle shows the pH. Too much on the left or
+// too little on the right tips it to the acid side.
+import { T, V, plastic, ghostly } from './engine.js';
+import { clamp } from '../lib/dom.js';
 import { molecules } from '../lib/content.js';
-import { enzymeShape } from './scenes-chem.js';
-import { makeBody } from './tissue.js';
 
-export const GAP = 44, LANE = 2.15, LANES = ['#5f9dff', '#4fdc9c', '#ffc23d'];
-const PER = 14, LEN = 126, TINT = ['#e0344a', '#8aa4ff', '#a884ff', '#ff9a63', '#ffd45e', '#ff6f8f', '#5fc0ff', '#46d19a'];
+const LAYERS = [[5, .3, .17], [8, .62, .33], [7, .46, .58], [4, .27, .8], [2, .12, 1]], SLOT = LAYERS.flatMap(([n, r, y], k) => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2 + k * 1.1, q = n === 5 && !i ? 0 : r; return [Math.cos(a) * q, y, Math.sin(a) * q]; })), MOST = SLOT.length, NORMAL = 12;
+const count = (v, normal) => clamp(Math.round((v / normal) * NORMAL), 2, MOST);
 
-/** A blood vessel to race through. The game moves act.D (distance) and act.x (side to side) and places gates on the track. */
-async function run(kit) {
-  const s = kit.s, M = await molecules(), shape = await enzymeShape(), blood = (await kit.model('blood')).userData.nodes, bend = { value: new T.Vector2() }, W = kit.g;
-  // The world curves away with distance, so a straight track looks like a winding vessel.
-  const seen = new WeakSet(), bendy = (m) => { if (seen.has(m)) return m; seen.add(m); const f = m.onBeforeCompile, k = m.customProgramCacheKey?.() || ''; m.onBeforeCompile = (sh, r) => { f?.call(m, sh, r); sh.uniforms.uBend = bend; sh.vertexShader = 'uniform vec2 uBend;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nmvPosition.xy += uBend * mvPosition.z * mvPosition.z; gl_Position = projectionMatrix * mvPosition;'); }; m.customProgramCacheKey = () => 'bend' + k; return m; };
-  const bent = (v) => { const q = v.clone().applyMatrix4(s.cam.matrixWorldInverse); q.x += bend.value.x * q.z * q.z; q.y += bend.value.y * q.z * q.z; return q.applyMatrix4(s.cam.matrixWorld); };
-  // vessel wall: a sheet of endothelial cells, each with the bump of its nucleus
-  const nz = 180, na = 72, P = new Float32Array((nz + 1) * (na + 1) * 3), C = new Float32Array(P.length), I = [], lo = new T.Color('#5d0d18'), mid = new T.Color('#b52a38'), hi = new T.Color('#f08a86'), c = new T.Color(), TAU = Math.PI * 2;
-  for (let i = 0; i <= nz; i++) for (let j = 0; j <= na; j++) { const z = 12 - (i / nz) * LEN, a = (j / na) * TAU, k = (i * (na + 1) + j) * 3, row = Math.floor(((z / PER) * 5 + 500)), fz = (z / PER) * 5 + 500 - row, fa = ((a / TAU) * 11 + (row % 2) * .5) % 1, dz = fz - .5, da = fa - .5, bump = Math.exp(-(dz * dz * 14 + da * da * 16)), seam = Math.min(1, Math.min(.5 - Math.abs(dz), .5 - Math.abs(da)) * 7), wave = .16 * Math.sin(a * 3 + (z / PER) * TAU) + .12 * Math.cos(a * 5 - (z / PER) * TAU * 2), r = 4.7 + wave - bump * .34 - seam * .09;
-    P[k] = Math.cos(a) * r; P[k + 1] = Math.sin(a) * r; P[k + 2] = z; c.copy(lo).lerp(mid, .25 + .75 * seam).lerp(hi, bump * .5 + Math.max(0, wave) * .5); c.toArray(C, k); if (i < nz && j < na) { const q = i * (na + 1) + j; I.push(q, q + na + 1, q + 1, q + 1, q + na + 1, q + na + 2); } }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('color', new T.BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); { const N = g.attributes.normal, a = V(), b = V(); for (let i = 0; i <= nz; i++) { const p = i * (na + 1), q = p + na; a.fromBufferAttribute(N, p).add(b.fromBufferAttribute(N, q)).normalize(); N.setXYZ(p, a.x, a.y, a.z); N.setXYZ(q, a.x, a.y, a.z); } } const wall = kit.mesh(g, bendy(waxy({ vertexColors: true, side: T.DoubleSide, roughness: .42, clearcoat: .5, rim: .2 }))); wall.frustumCulled = false; wall.userData.nopick = true;
-  const NR = 34, rbc = kit.inst(blood.rbc.geometry, bendy(s.own(blood.rbc.material)), NR), MX = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), rnd = (i) => { const x = Math.sin(i * 91.7) * 43758.5; return x - Math.floor(x); }; rbc.userData.nopick = true;
-  const gates = [0, 1].map(() => { const G = new T.Group(), e = LANES.map((col, i) => { const m = new T.Mesh(shape, bendy(waxy({ color: col, vertexColors: true, rim: .7 }))); m.position.set((i - 1) * LANE, -.35, 0); m.scale.setScalar(1.18); m.frustumCulled = false; G.add(m); return m; }); kit.add(G); G.visible = false; return { G, e, at: -1, hit: -1, t: 0 }; });
-  const coins = new Beads(kit, 15, .2, '#ffe27a', true); bendy(coins.m.material); const spark = new Beads(kit, 60, .09, '#ffffff', true), sp = Array.from({ length: 60 }, () => ({ p: V(), v: V(), l: 0 })); let sn = 0;
-  const me = new T.Group(); kit.add(me); let mol = null, shake = 0, tx = 0, ghosts = new Map(), roll = 0;
-  const act = { spin: 0, D: 0, x: 0, coin: [], bent, view: null,
-    player(id) { const m = M.get(id), old = mol; mol = null; if (m) { const b = buildMolecule(m, { hideH: m.h > 26 }); b.traverse((o) => { if (o.isMesh) { bendy(o.material); o.frustumCulled = false; } }); b.scale.setScalar(Math.min(.5, 1.25 / b.userData.radius)); mol = b; me.add(b); const k = b.scale.x; s.tween(.45, (u) => b.scale.setScalar(Math.max(.001, k * (1 + Math.sin(u * Math.PI) * .5) * u))); } if (old) me.remove(old); },
-    /** Put three enzymes across the track at distance `at`. */
-    gate(at) { const G = gates.find((x) => x.at === at) || gates.reduce((a, b) => (a.at < b.at ? a : b)); G.at = at; G.hit = -1; G.e.forEach((e) => { e.visible = true; e.scale.setScalar(1.18); }); return G; },
-    hit(at, lane, ok) { const G = gates.find((x) => x.at === at); if (!G) return; G.hit = lane; G.ok = ok; G.t = 0; if (!ok) shake = 1; act.burst(ok ? LANES[lane] : '#ff5a6e', ok ? 34 : 14); },
-    burst(col, n) { for (let i = 0; i < n; i++) { const q = sp[sn]; spark.color(sn, col); q.p.set(me.position.x, me.position.y, .2); q.v.set(rnd(sn + s.t * 7) - .5, rnd(sn * 3 + s.t) - .3, rnd(sn * 5 + s.t) - .2).multiplyScalar(9); q.l = 1; sn = (sn + 1) % 60; } },
-    /** Other racers: [{id, name, av, ahead (units), x}] */
-    others(L) { const keep = new Set(); for (const o of L) { keep.add(o.id); let q = ghosts.get(o.id); if (!q) { const b = new T.Mesh(kit.sphere, bendy(plastic(TINT[o.av % 8], { roughness: .2 }))); b.scale.setScalar(.5); b.frustumCulled = false; kit.add(b); q = { b, z: -o.ahead, x: o.x, L: null }; q.L = s.label(() => bent(b.position.clone().add(V(0, 1, 0))), o.name, { pin: 1, dy: -24, cls: 'mini' }); ghosts.set(o.id, q); } q.tz = -o.ahead; q.tx = o.x; } for (const [id, q] of ghosts) if (!keep.has(id)) { W.remove(q.b); q.L.el.remove(); q.L.ln.remove(); s.labels = s.labels.filter((l) => l !== q.L); ghosts.delete(id); } },
-    start() { s.ctl.enabled = false; s.cam.fov = 62; s.lastView = null; s.cam.position.set(0, 1.05, 7.4); s.cam.lookAt(0, -.3, -9); s.cam.updateProjectionMatrix(); s.scene.fog = new T.Fog('#43070f', 34, 96); s.scene.background = new T.Color('#43070f'); s.ctl.update = () => {}; },
-    end() { s.scene.fog = null; s.cam.fov = 30; s.cam.updateProjectionMatrix(); },
-    tick(t, dt) {
-      act.game?.(dt); const D = act.D; bend.value.set(Math.sin(D * .012) * .0034, Math.sin(D * .017 + 1) * .0021 - .0004); wall.position.z = ((D % PER) + PER) % PER;
-      tx = lerp(tx, act.x, Math.min(1, dt * 9)); roll = lerp(roll, (act.x - tx) * .16, Math.min(1, dt * 8)); me.position.set(tx, -1.05 + Math.sin(t * 2.2) * .08, 0); me.rotation.z = -roll * 2; if (mol) { mol.rotation.y += dt * 1.5; mol.rotation.x = Math.sin(t * .9) * .35; }
-      shake = Math.max(0, shake - dt * 2.2); s.cam.position.set(tx * .42 + Math.sin(t * 61) * shake * .16, 1.05 + Math.cos(t * 53) * shake * .12, 7.4); s.cam.lookAt(tx * .3, -.3, -9); s.cam.rotation.z += -roll * .35; s.cam.updateMatrixWorld();
-      for (let i = 0; i < NR; i++) { const a = rnd(i) * TAU, r = 3.1 + rnd(i + 50) * .9, z = 9 - ((((i / NR) * 96 - D * (.55 + rnd(i + 9) * .25)) % 96) + 96) % 96; E.set(rnd(i + 3) * 6 + t * .6, rnd(i + 5) * 6 + t * .4, i); rbc.setMatrixAt(i, MX.compose(V(Math.cos(a) * r, Math.sin(a) * r * .95, z), Q.setFromEuler(E), V(.82, .82, .82))); } rbc.instanceMatrix.needsUpdate = true;
-      gates.forEach((G) => { const z = D - G.at; G.G.visible = G.at >= 0 && z > -98 && z < 12; G.G.position.z = z; if (!G.G.visible) return; G.t += dt; G.e.forEach((e, i) => { e.rotation.y = t * .5 + i * 2; e.rotation.z = Math.sin(t * .7 + i) * .2; if (G.hit === i) { const k = clamp(G.t * 2.4, 0, 1); e.scale.setScalar(G.ok ? 1.18 * (1 + k * .5) : 1.18 * (1 - k * .15)); if (G.ok) e.visible = k < .9; } else { const app = clamp((z + 96) / 14, 0, 1); e.scale.setScalar(1.18 * app); } }); });
-      act.coin.forEach((q, i) => { if (i < 15) { const z = D - q.at; coins.set(i, (q.l - 1) * LANE, -1 + Math.sin(t * 4 + i) * .1, z, q.got || z > 9 || z < -92 ? 0 : 1 + .15 * Math.sin(t * 6 + i)); } }); for (let i = act.coin.length; i < 15; i++) coins.set(i, 0, 0, 0, 0);
-      sp.forEach((q, i) => { if (q.l > 0) { q.l -= dt * 1.5; q.v.y -= dt * 6; q.p.addScaledVector(q.v, dt); } spark.set(i, q.p.x, q.p.y, q.p.z, Math.max(0, q.l)); });
-      ghosts.forEach((q) => { q.z = lerp(q.z, q.tz, Math.min(1, dt * 4)); q.x = lerp(q.x, q.tx, Math.min(1, dt * 6)); q.b.position.set(q.x, -1.05 + Math.sin(t * 3 + q.x) * .08, q.z); const on = q.z > -70 && q.z < 5; q.b.visible = on; q.L.o.off = !on; });
-    } };
+async function scale(kit) {
+  const s = kit.s, M = await molecules(), steel = plastic('#e4efec', { metalness: .85, roughness: .24 }), brass = plastic('#ffc961', { metalness: .8, roughness: .28 }), lathe = (pts, mat, p) => { const m = kit.mesh(new T.LatheGeometry(pts.map(([x, y]) => new T.Vector2(x, y)), 56), mat, p); m.userData.nopick = true; return m; };
+  const PIVOT = 1.35, ARM = 2.35, ROPE = 1.5; lathe([[0, -2.05], [1.05, -2.05], [1.1, -1.97], [1, -1.88], [.55, -1.78], [.24, -1.55], [.13, -1.2], [.1, .2], [.12, PIVOT - .25], [.2, PIVOT - .12], [0, PIVOT - .1]], steel);
+  // the beam, thick in the middle, and the needle on top of it
+  const beam = new T.Group(); beam.position.set(0, PIVOT, 0); kit.add(beam); const L = []; for (let i = 0; i <= 24; i++) { const u = i / 24 - .5; L.push(new T.Vector2(i === 0 || i === 24 ? 0 : .045 + .085 * (1 - (u * 2) ** 2), u * ARM * 2)); } const bar = new T.Mesh(new T.LatheGeometry(L, 24), brass); bar.rotation.z = Math.PI / 2; bar.scale.z = .7; beam.add(bar); const hub = new T.Mesh(kit.big, brass); hub.scale.setScalar(.2); beam.add(hub);
+  const needle = new T.Group(); needle.position.set(0, PIVOT, .16); kit.add(needle); const nm = new T.Mesh(new T.ConeGeometry(.06, 1.16, 14), plastic('#ffffff')); nm.position.y = .58; needle.add(nm);
+  // the dial: acid, just right, alkaline
+  const dial = (from, to, col) => { const m = kit.mesh(new T.RingGeometry(1.02, 1.34, 40, 1, Math.PI / 2 - to, to - from), plastic(col, { side: T.DoubleSide, rim: 0 }), [0, PIVOT, .02]); m.userData.nopick = true; return m; }; dial(-1.02, -.1, '#ff6f8d'); dial(-.1, .1, '#35d08a'); dial(.1, 1.02, '#5f9dff');
+  const glass = [], pans = [-1, 1].map((side) => {
+    const g = new T.Group(); kit.add(g); const bowl = new T.Mesh(new T.LatheGeometry([[0, -.02], [.35, 0], [.7, .13], [.92, .36], [1, .62]].map(([x, y]) => new T.Vector2(x, y)), 48), ghostly('#dff7f1', 1.15)); g.add(bowl); glass.push(bowl); const rim = new T.Mesh(new T.TorusGeometry(1, .035, 10, 56), brass); rim.rotation.x = Math.PI / 2; rim.position.y = .62; g.add(rim);
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + .5, p = V(Math.cos(a), .62, Math.sin(a)), top = V(0, .62 + ROPE, 0), d = top.clone().sub(p), r = new T.Mesh(new T.CylinderGeometry(.013, .013, d.length(), 6), steel); r.position.copy(p).addScaledVector(d, .5); r.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); g.add(r); } return { g, side };
+  });
+  // molecules, as one mesh for each pan
+  const pile = (id, colors, H) => { const m = M.get(id), at = m.a.map((e, i) => [m.p[i * 3], m.p[i * 3 + 1], m.p[i * 3 + 2], e === 'C' ? .125 : .15, colors[e]]); if (H) at.push([1.25, 1.55, .9, .085, colors.H]); const I = kit.inst(kit.sphere, plastic('#ffffff', { roughness: .3 }), MOST * at.length), c = new T.Color(); I.userData.nopick = true; for (let i = 0; i < MOST; i++) at.forEach((x, k) => I.setColorAt(i * at.length + k, c.set(x[4]))); return { I, at, u: new Float32Array(MOST), n: NORMAL }; };
+  const P = [pile('co2', { C: '#6b1f33', O: '#ff6f8d' }), pile('hco3', { C: '#1e3f78', O: '#5f9dff', H: '#ffffff' }, true)]; P.forEach((p) => p.u.fill(1, 0, NORMAL));
+  const Q = SLOT.map((_, i) => new T.Quaternion().setFromEuler(new T.Euler(i * 2.1, i * 1.3, i * .7))), X = new T.Matrix4(), v = V(), one = new T.Quaternion(), act = { spin: 0, view: { box: [3.72, 2.5], at: [0, .32, 0], dir: [.05, .13, 1] } }; let a = 0, w = 0, goal = 0;
+  act.start = () => { s.label(V(-1.5, PIVOT + .82, 0), 'too acid', { pin: 1, dy: -9, cls: 'mini' }); s.label(V(1.62, PIVOT + .82, 0), 'too alkaline', { pin: 1, dy: -9, cls: 'mini' }); for (const [k, t] of [[0, 'CO2, an acid'], [1, 'HCO3-, a base']]) s.label(() => pans[k].g.position.clone().add(V(0, -.05, .9)), t, { pin: 1, dy: 6, cls: k ? 'base' : 'acid' }); };
+  /** What the blood holds. Without numbers the balance goes back to healthy blood. */
+  act.set = (ph = 7.4, co2 = 40, hco3 = 24) => { goal = clamp((7.4 - ph) * 1.05, -.4, .4); P[0].n = count(co2, 40); P[1].n = count(hco3, 24); };
+  act.tick = (t, dt) => {
+    for (let k = 0; k < 2; k++) { w += ((goal - a) * 26 - w * 4.2) * (dt / 2); a += w * (dt / 2); } const tilt = a + Math.sin(t * 1.3) * .006; beam.rotation.z = tilt; needle.rotation.z = tilt * 1.95;
+    pans.forEach(({ g, side }, k) => { g.position.set(side * ARM * Math.cos(tilt), PIVOT + side * ARM * Math.sin(tilt) - ROPE - .62, 0); const p = P[k]; for (let i = 0; i < MOST; i++) { p.u[i] = clamp(p.u[i] + (i < p.n ? dt * 2.2 : -dt * 3), i < p.n ? 0 : 0, 1); const u = p.u[i], e = u * u * (3 - 2 * u), z = SLOT[i], drop = (1 - e) * (i < p.n ? 1.5 : .5); p.at.forEach((x, j) => { v.set(x[0], x[1], x[2]).multiplyScalar(.125).applyQuaternion(Q[i]); p.I.setMatrixAt(i * p.at.length + j, X.compose(v.set(g.position.x + z[0] + v.x, g.position.y + z[1] + drop + v.y, z[2] + v.z), one, V(1, 1, 1).multiplyScalar(Math.max(1e-4, x[3] * Math.min(1, u * 3))))); }); } p.I.instanceMatrix.needsUpdate = true; });
+  };
   return act;
 }
-
-/** Acid against base inside a vessel. act.k runs from -1 (all acid) to 1 (all base). */
-async function duel(kit) {
-  const s = kit.s, N = 130, acid = new Beads(kit, N, .13, '#ffcf33'), base = new Beads(kit, N, .15, '#a98bff'), glass = kit.mesh(new T.CapsuleGeometry(1.06, 5.2, 12, 48), ghostly('#ffd9df', 1)), r = (i) => { const x = Math.sin(i * 57.31) * 43758.5; return x - Math.floor(x); }; glass.rotation.z = Math.PI / 2; glass.userData.nopick = true;
-  const org = async (groups, c, x, k) => { const B = await makeBody(kit, ['organs']), g = new T.Group(); B.look((p) => (groups.includes(p.group) ? { solid: 1 } : {}), true); B.root.position.set(-c[0], -c[1], -c[2]); g.add(B.root); g.scale.setScalar(k); g.position.set(x, 0, 0); g.userData.B = B; return kit.add(g); };
-  const L = await org(['lungs', 'airway'], [0, 4.95, .15], -4.75, .88), K = await org(['kidneys'], [-.05, 3.09, -.17], 4.75, 1.32), act = { spin: 0, k: 0, kick: 0, view: { box: [6.1, 1.9], dir: [0, .12, 1] }, start() { s.label(L, 'Lungs: CO2, acid', { pin: 1, dy: 46 }); s.label(K, 'Kidneys: HCO3-, base', { pin: 1, dy: 46 }); } }; let k = 0;
-  act.tick = (t, dt) => { k = lerp(k, act.k, Math.min(1, dt * 3)); act.kick = Math.max(0, act.kick - dt * 1.6); const edge = -k * 3.1; for (let i = 0; i < N; i++) { const a = r(i) * 6.283 + t * .25, q = Math.sqrt(r(i + 40)) * .84, j = Math.sin(t * 2 + i * 7) * .05 * (1 + act.kick * 5), y = Math.cos(a) * q + j, z = Math.sin(a) * q; const u = (r(i + 80) + t * .012 * (1 + r(i + 3))) % 1; acid.set(i, lerp(-3.4, edge - .1 + act.kick * .3 * Math.sin(i), u), y, z, 1); base.set(i, lerp(3.4, edge + .1 + act.kick * .3 * Math.cos(i), u), y, z, 1); } L.userData.B.tick(t, dt); K.userData.B.tick(t, dt); L.rotation.y = Math.sin(t * .5) * .3; K.rotation.y = Math.sin(t * .5 + 1) * .3; }; act.end = () => { L.userData.B.end(); K.userData.B.end(); };
-  return act;
-}
-export default { run, duel };
+export default { scale };

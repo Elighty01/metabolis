@@ -3,14 +3,14 @@ export const pH = (hco3, pco2) => 6.1 + Math.log10(hco3 / (0.0307 * pco2));
 export const KINDS = { ma: 'Metabolic acidosis', mk: 'Metabolic alkalosis', ra: 'Respiratory acidosis', rk: 'Respiratory alkalosis' };
 const STORY = {
   mag: ['Diabetes, vomiting, deep breathing', 'Septic shock after a perforated bowel', 'Kidney failure, missed two dialysis sessions', 'Found confused beside a bottle of antifreeze', 'Seizure that lasted twenty minutes'],
-  man: ['Three days of watery diarrhoea', 'Six litres of saline during surgery', 'Renal tubular acidosis since childhood'], mk: ['Vomiting for three days', 'High-dose diuretics for swollen legs', 'Constant suction through a stomach tube'],
+  man: ['Three days of watery diarrhoea', 'Six litres of saline during surgery', 'Kidney stones and poor growth since childhood'], mk: ['Vomiting for three days', 'High-dose diuretics for swollen legs', 'Constant suction through a stomach tube'],
   raa: ['Too much morphine after an operation', 'Severe asthma, now tiring', 'Fell asleep on opioids and alcohol'], rac: ['Forty years of smoking, chronic lung disease', 'Muscle disease, weak breathing for years'],
-  rka: ['Panic attack in an exam hall', 'Sudden breathlessness after a long flight', 'Aspirin overdose an hour ago'], rkc: ['Fifth day at 4,000 metres', 'Thirtieth week of pregnancy'],
+  rka: ['Panic attack in an exam hall', 'Sudden breathlessness after a long flight', 'Aspirin overdose an hour ago'], rkc: ['Fifth day at 5,500 metres', 'Three days on a ventilator set too fast'],
 };
 /** level 1: one clear problem. level 2 adds the anion gap and acute or chronic. */
 export function makeCase(rnd = Math.random) {
   const r = (a, b) => a + (b - a) * rnd(), pick = (a) => a[(rnd() * a.length) | 0], t = pick(['mag', 'mag', 'man', 'mk', 'mk', 'raa', 'rac', 'rka', 'rka', 'rkc']); let h, c, gap = r(8, 12), kind, why;
-  if (t === 'mag' || t === 'man') { h = r(6, 17); c = 1.5 * h + 8 + r(-1.6, 1.6); if (t === 'mag') gap = 24 - h + r(9, 13); kind = 'ma'; why = `HCO3- is low and explains the acidosis. Winter's formula expects PCO2 ${(1.5 * h + 8).toFixed(0)}, so the lungs are compensating. The gap is ${gap.toFixed(0)}: ${t === 'mag' ? 'high, so an acid has been added' : 'normal, so bicarbonate has been lost'}.`; }
+  if (t === 'mag' || t === 'man') { h = r(6, 17); c = 1.5 * h + 8 + r(-1.6, 1.6); if (t === 'mag') gap = 24 - h + r(9, 13); kind = 'ma'; why = `HCO3- is low and explains the acidosis. Winter's formula expects PCO2 ${(1.5 * h + 8).toFixed(0)}, so the lungs are compensating. The gap is ${gap.toFixed(0)}: ${t === 'mag' ? 'high, so an acid has been added' : 'normal, so bicarbonate was lost or chloride was added'}.`; }
   if (t === 'mk') { h = r(32, 44); c = 40 + .7 * (h - 24) + r(-1.5, 1.5); kind = 'mk'; why = 'HCO3- is high and explains the alkalosis. PCO2 has risen a little to compensate.'; }
   if (t === 'raa' || t === 'rac') { c = r(58, 85); h = 24 + (t === 'raa' ? .1 : .38) * (c - 40) + r(-.6, .6); kind = 'ra'; why = t === 'raa' ? 'PCO2 is high and explains the acidosis. HCO3- has hardly moved, so this is recent.' : 'PCO2 is high, but HCO3- has climbed as well. The kidneys have had days to compensate, so this is chronic.'; }
   if (t === 'rka' || t === 'rkc') { c = r(18, 29); h = 24 - (t === 'rka' ? .2 : .45) * (40 - c) + r(-.6, .6); kind = 'rk'; why = t === 'rka' ? 'PCO2 is low and explains the alkalosis. HCO3- is close to normal, so this is recent.' : 'PCO2 is low and HCO3- has fallen with it. The kidneys have compensated, so this has lasted days.'; }
