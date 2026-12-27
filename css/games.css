@@ -58,5 +58,7 @@
 @media(max-height:660px) and (min-width:760px){.glucose .gstage{display:block;min-height:80px}.sug-box{min-height:170px}}
 @media(min-width:760px){.tile.wide.g7{grid-column:1/-1;aspect-ratio:auto;height:210px}.today>div{justify-content:center;padding:24px 34px}.today h2{font-size:32px}.today .btn{margin-top:4px}}
 @media(max-width:360px){.mini-names b{font-size:11px;padding:4px 5px}.mini-step{gap:4px}.mini-step i{width:16px;height:16px}.mini-step b{width:28px;height:28px}.mini-two b{font-size:11.5px;padding:6px 6px;white-space:nowrap}}
+/* without 3D there is room to spare: the reading sits in the middle, and what has to be pressed is near the thumb */
+.gene .garea:not(:has(>.gstage)) .g-lab,.acid .garea:not(:has(>.gstage)) .acard,.run .garea:not(:has(>.gstage)) .pq{margin-block:auto}
 /* on a wide screen the things to read and press stay together in the middle */
 @media(min-width:760px){.acard,.apad,.pq,.popt,.sug-pad,.g-keys,.hq,.hfoot,.hrow,.hline{width:100%;max-width:760px;margin-inline:auto}.sug-now,.g-chain{padding-inline:max(16px,calc(50% - 364px))}.g-name{margin-inline:max(16px,calc(50% - 364px))}.popt{grid-template-columns:repeat(3,1fr)}.popt:has(>:nth-child(4)){grid-template-columns:1fr 1fr}.popt .pnext{grid-column:1/-1}.popt .solo{grid-column:1/-1}.hline{max-width:730px}.g-keys{background:none}}
