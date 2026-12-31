@@ -10,12 +10,13 @@ const N = 10, FADE = [0, 14, 12, 9], WELL = ['Blood donor, feels fine', 'Check-u
 const WHY = { // in plain words, for each kind of case
   mag: ['HCO3- is too low: an acid has used it up.', 'The lungs help by blowing off CO2.'], man: ['HCO3- is too low: it has been lost or watered down.', 'The lungs help by blowing off CO2.'], mk: ['HCO3- is too high.', 'The lungs help a little by keeping CO2.'], raa: ['CO2 is too high: the breathing is too weak.', ''], rac: ['CO2 has been too high for a long time.', 'The kidneys help by keeping HCO3-.'], rka: ['CO2 is too low: the breathing is too fast.', ''], rkc: ['CO2 has been too low for days.', 'The kidneys help by letting HCO3- go.'],
 };
-const PURE = { ma: [12, 17, 35, 38], mk: [32, 38, 40, 45], ra: [23, 26, 56, 74], rk: [22, 24, 25, 31] }; // level 1, HCO3- and CO2 from and to: one side stays normal, and the pH stays one that patients have
+const HELPED = /deep breathing|since childhood/; // stories in which the other side is already answering, so not for level 1
+const PURE = { ma: [14, 18, 35, 39], mk: [32, 38, 40, 45], ra: [23, 26, 56, 74], rk: [22, 24, 25, 31] }; // level 1, HCO3- and CO2 from and to: one side stays normal, and the pH stays one that patients have
 /** One patient. Level 1: only one side is wrong. Level 2: the other side answers. Level 3: some are healthy. */
 export function patient(lv, rnd) {
   const r = (a, b) => a + (b - a) * rnd();
   if (lv === 3 && rnd() < .22) { for (;;) { const h0 = Math.round(r(23, 26)), c = Math.round(r(37, 43)), p = pH(h0, c); if (p > 7.365 && p < 7.435) return { kind: 'ok', type: 'ok', story: WELL[(rnd() * WELL.length) | 0], ph: p, hco3: h0, pco2: c }; } }
-  for (;;) { const q = makeCase(rnd); if (lv === 1) { if (q.type === 'rac' || q.type === 'rkc') continue; const [h0, h1, c0, c1] = PURE[q.kind]; q.hco3 = Math.round(r(h0, h1)); q.pco2 = Math.round(r(c0, c1)); q.ph = pH(q.hco3, q.pco2); } if (q.ph < 7.33 || q.ph > 7.47) return q; }
+  for (;;) { const q = makeCase(rnd); if (lv === 1) { if (q.type === 'rac' || q.type === 'rkc' || HELPED.test(q.story)) continue; const [h0, h1, c0, c1] = PURE[q.kind]; q.hco3 = Math.round(r(h0, h1)); q.pco2 = Math.round(r(c0, c1)); q.ph = pH(q.hco3, q.pco2); } if (q.ph < 7.33 || q.ph > 7.47) return q; }
 }
 export const how = [
   [() => h('span', { html: '<svg viewBox="0 0 96 84" width="96" height="84"><g stroke-linecap="round"><path d="M48 24v50M34 76h28" stroke="#dfeeea" stroke-width="5"/><path d="M16 34L80 16" stroke="#ffc23d" stroke-width="5"/></g><path d="M4 48a12 10 0 0 0 24 0z" fill="#ff6f8d"/><path d="M68 30a12 10 0 0 0 24 0z" fill="#5f9dff"/></svg>' }), 'Your blood is a balance. CO2 is an <b>acid</b>, HCO3- is a <b>base</b>. The needle shows the pH.'],
