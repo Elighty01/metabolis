@@ -130,3 +130,43 @@ body.locked{overflow:hidden}.arena{position:fixed;inset:0;z-index:50;background:
 .tree ul{list-style:none!important;margin:0!important;padding:0!important}.tree li{margin:0!important}.tree ul ul{margin:8px 0 0 13px!important;padding-left:15px!important;border-left:3px solid color-mix(in srgb,var(--c) 45%,transparent)}.tree li+li{margin-top:12px!important}.tree em{display:inline-block;font:700 14px/1 var(--disp);background:var(--c);color:#fff;border-radius:12px;padding:5px 11px;margin-bottom:6px}.tree .ask,.tree .end{display:flex;gap:11px;align-items:center}.tree .dish{--d:54px}.tree .end p{background:var(--sheet);border-radius:9px;padding:8px 12px}.tree .end b{font-size:16px}
 .ex{margin:1.8em 0;border-radius:4px 16px 16px 4px;padding:15px 17px 16px;background:var(--sheet);box-shadow:0 0 0 1.5px var(--rule);border-left:6px solid var(--f-gold)}.ex h4{display:flex;gap:9px;align-items:center;color:var(--warn);font-size:19px;margin-bottom:8px}.ex p{margin-bottom:.7em}.ex-steps{list-style:none;padding:0!important;margin:0!important;counter-reset:e}.ex-steps li{counter-increment:e;position:relative;padding:11px 0 2px 40px;border-top:1px solid var(--rule);margin:0!important;animation:up .22s ease-out;outline:0}.ex-steps li::before{content:counter(e);position:absolute;left:0;top:11px;width:27px;height:27px;border-radius:50%;background:var(--warn-bg);color:var(--warn);font:700 15px/27px var(--disp);text-align:center}.ex-steps .last::before{content:'=';background:var(--ok);color:var(--sheet)}.ex .row{margin-top:10px}
 .tale{margin:2em -18px;padding:22px 18px 18px;background:var(--deep);color:var(--on)}.tale-k{color:var(--eosin);font:700 15px/1 var(--disp);margin:0 0 8px}.tale h3{font-size:25px;line-height:1.12;margin:0 0 12px!important;color:#fff}.tale a,.tale .mol{color:#ffd1db}.st{border-top:1px solid #ffffff2b}.st>button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:14px 0;border:0;background:none;color:#fff;text-align:left;font:700 17.5px/1.25 var(--disp)}.st>button .ic{color:var(--eosin);transition:transform .2s}.st>button[aria-expanded=true] .ic{transform:rotate(45deg)}.tale .src{font-size:14.5px;line-height:1.4;color:#a9cdc7;margin:14px 0 0;border-top:1px solid #ffffff2b;padding-top:12px}.tale .word{border-color:#ffffff80}@media(min-width:780px){.tale{margin-inline:0;border-radius:16px;padding-inline:24px}}
+
+/* ---- the lecture call: faces laid over whatever the room is doing ------------------------------------------- */
+.callb.on{color:var(--ok)}
+.callstrip{flex:none;background:#06201f;color:#eefaf7;border-bottom:1px solid #0d3a37;padding:8px 8px 6px;display:flex;flex-direction:column;gap:6px}
+.cwall{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));max-height:42vh;overflow:auto;overscroll-behavior:contain}
+.cwall.one{grid-template-columns:1fr}
+.cwall.one .cseat{aspect-ratio:4/3;max-height:46vh}
+.cseat{position:relative;aspect-ratio:4/3;border:0;padding:0;border-radius:12px;overflow:hidden;background:#0a2e2c;cursor:pointer;display:block;min-width:0}
+.cseat video{width:100%;height:100%;object-fit:cover;display:block;background:#0a2e2c;transform:scaleX(-1)}
+.cseat.novid video{display:none}
+.cseat .cface{position:absolute;inset:0;display:none;align-items:center;justify-content:center}
+.cseat.novid .cface{display:flex}
+.cseat.away{opacity:.45}
+.cseat.loud{outline:3px solid var(--ok);outline-offset:-3px}
+.cseat.lead::before{content:'';position:absolute;inset:0;border:2px solid var(--warn);border-radius:12px;pointer-events:none}
+.cseat.floor::before{content:'';position:absolute;inset:0;border:2px solid var(--c);border-radius:12px;pointer-events:none}
+.cname{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:4px;padding:10px 6px 4px;font:600 12px/1.2 var(--body);color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.72));text-align:left}
+.cname b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-weight:600}
+.cmarks{display:flex;gap:3px;flex:none;margin-left:auto}
+.cmarks svg{display:block}
+.cnote{margin:0;font:500 12.5px/1.35 var(--body);color:#a9d6cf;text-align:center}
+.cbar{display:flex;gap:8px;justify-content:center;padding-bottom:2px}
+.cb{width:44px;height:44px;border-radius:50%;border:0;background:#13514c;color:#eefaf7;display:grid;place-items:center;cursor:pointer}
+.cb.off{background:#7a2740;color:#fff}
+.cb.end{background:var(--bad,#c0392b);color:#fff}
+.cb:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+@media (min-width:700px){.cwall{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}
+@media (prefers-reduced-motion:no-preference){.cseat.loud{transition:outline-color .15s}}
+
+/* ---- the lecture: one lesson, everybody on the same page ---------------------------------------------------- */
+.lecture{display:flex;flex-direction:column;min-height:100%}
+.lechead{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--rule);background:var(--sheet);position:sticky;top:0;z-index:4}
+.lecwho{display:flex;align-items:center;gap:5px;font:600 13px/1 var(--body);color:var(--ink2)}
+.lecbody{flex:1;min-height:0}
+.lecwait{padding:60px 18px;text-align:center}
+.lecwait .btn{margin-top:14px}
+.leclist{max-height:60vh;overflow:auto;overscroll-behavior:contain}
+.lecmod{margin:14px 0 6px;font:700 14px/1.2 var(--disp);color:var(--ink2)}
+.lecrow{display:flex;flex-wrap:wrap;gap:6px}
+.btn.follow{background:var(--c);color:#fff}

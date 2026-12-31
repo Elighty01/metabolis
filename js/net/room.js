@@ -30,7 +30,7 @@ class Room {
   hear(id, p) {
     if (!p || typeof p !== 'object') return; const was = this.all.get(id); this.all.set(id, p);
     const o = Array.isArray(p.o) ? p.o : []; if (!was) this.seen[id] = o.length ? o[o.length - 1][0] : 0; else for (const m of o) if (Array.isArray(m) && m[0] > (this.seen[id] || 0)) { this.seen[id] = m[0]; this.fire(m[1], m[2], id); }
-    this.settle(); if (!was || was.n !== p.n || was.a !== p.a || was.h !== p.h || was.P !== p.P || was.H !== p.H) this.tell();
+    this.settle(); if (!was || was.n !== p.n || was.a !== p.a || was.h !== p.h || was.P !== p.P || was.H !== p.H || was.v !== p.v) this.tell();
   }
   /** Agree on one host: the one who has led the room furthest, then the earliest claim. If the host vanishes the next in line takes over with the last known state. */
   settle() {
@@ -52,13 +52,15 @@ class Room {
   put(patch) { for (const k in patch) patch[k] == null ? delete this.mine[k] : (this.mine[k] = patch[k]); if (this.mine.o && JSON.stringify(this.mine).length > 3800) delete this.mine.o; this.wire.push(this.mine); }
   get isHost() { return this.kind === 'solo' || this.hostId === this.me; }
   /** Everyone here, always in the same order on every device. */
-  players() { const L = [{ id: this.me, me: true, n: store.s.name, a: store.s.avatar, h: this.mine.h || 0, P: this.live(this.mine.P), host: this.isHost }, ...[...this.all].map(([id, p]) => ({ id, n: text(p.n, 24) || 'Someone', a: +p.a || 0, h: +p.h || 0, P: this.live(p.P), host: id === this.hostId }))]; return L.sort((a, b) => (a.id < b.id ? -1 : 1)); }
+  players() { const L = [{ id: this.me, me: true, n: store.s.name, a: store.s.avatar, h: this.mine.h || 0, v: +this.mine.v || 0, P: this.live(this.mine.P), host: this.isHost }, ...[...this.all].map(([id, p]) => ({ id, n: text(p.n, 24) || 'Someone', a: +p.a || 0, h: +p.h || 0, v: +p.v || 0, P: this.live(p.P), host: id === this.hostId }))]; return L.sort((a, b) => (a.id < b.id ? -1 : 1)); }
   live(P) { return P && typeof P === 'object' && P.n === this.state.n ? P : {}; }
   player(id) { return this.players().find((p) => p.id === id); }
   setP(P) { this.put({ P: { ...P, n: this.state.n } }); this.tell(); }
   setState(patch) { if (!this.isHost) return; this.state = { ...this.state, ...patch }; if (this.kind !== 'solo') this.put({ S: this.state }); this.emitState(); }
   send(t, d) { const o = [...(this.mine.o || []), [++this.seq, t, d]]; while (o.length > 1 && (o.length > 8 || JSON.stringify(o).length > 1100)) o.shift(); this.put({ o }); this.fire(t, d, this.me); }
   hand(up) { this.put({ h: up ? Date.now() : null }); this.tell(); }
+  /** What this person is doing in the call, as one small number: 1 in the call, 2 microphone on, 4 camera on. */
+  setCall(v) { if ((+this.mine.v || 0) === v) return; this.put({ v: v || null }); this.tell(); }
   pass(id) { if (!this.isHost || !this.all.has(id)) return; this.send('lead', id); }
   on(t, f) { (this.f.msg[t] ??= new Set()).add(f); return () => this.f.msg[t].delete(f); }
   onState(f) { this.f.state.add(f); return () => this.f.state.delete(f); }
