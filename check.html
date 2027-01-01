@@ -15,7 +15,7 @@ main{padding:26px 18px 50px;max-width:640px;margin:auto}ol{list-style:none;margi
 <body>
 <main>
   <h1>Check this phone</h1>
-  <p id="lead" style="margin-top:10px">Six quick tests of what Metabolis needs. If a line turns red, send a screenshot of this page to your tutor.</p>
+  <p id="lead" style="margin-top:10px">Seven quick tests of what Metabolis needs. If a line turns red, send a screenshot of this page to your tutor.</p>
   <ol id="list" aria-live="polite"></ol>
   <a class="btn go big" href="./">Open Metabolis</a>
   <p class="small muted" id="ua" style="margin-top:20px;overflow-wrap:anywhere"></p>
@@ -23,7 +23,7 @@ main{padding:26px 18px 50px;max-width:640px;margin:auto}ol{list-style:none;margi
 <script type="module">
 // Each test runs the app's own code, so a green line here means that this part works in the app as well.
 const $ = (id) => document.getElementById(id), sec = (ms) => `${(ms / 1000).toFixed(ms < 950 ? 2 : 1)} seconds`, pause = (ms) => new Promise((r) => setTimeout(r, ms)), no = (told) => Object.assign(new Error(told), { told }), soft = (t) => ({ soft: t });
-let bad = 0, half = 0, left = 6; $('ua').textContent = navigator.userAgent;
+let bad = 0, half = 0, left = 7; $('ua').textContent = navigator.userAgent;
 /** One line of the list. test returns what to say. soft(...) is a yellow line: no fault of the phone. */
 function row(title, first, test) {
   const li = document.createElement('li'), b = document.createElement('b'), p = document.createElement('p'); b.textContent = title; p.textContent = first; li.append(b, p); $('list').append(li);
@@ -51,12 +51,19 @@ const live = row('Live rooms', 'Calling the noticeboards', async (say) => {
   const straight = Object.values(b.wire.paths || {}).includes('direct'); b.leave(); a.leave(); if (got.length < 3) return soft('A room opened, but messages did not come back. Try another network, such as Wi-Fi.');
   return `Work. A room was open and joined after ${sec(up)}. What the tutor does arrives about ${sec(got.sort((x, y) => x - y)[got.length >> 1])} later${straight ? ', straight from phone to phone' : ''}.`;
 });
+// the class server helps calls where phones cannot reach each other
+let tell = () => {}; const line = (async () => { await live; const { SITE } = await import('./js/config.js'), { reach } = await import('./js/far/check.js'); return reach(window.__rooms ?? SITE.rooms, (t) => tell(t)); })().catch((e) => { console.warn(e); return null; });
 row('Voice and video', 'Waiting for the test above', async (say) => {
-  await live; if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) throw no('This browser cannot make calls. Open the link in Chrome or Safari, not inside another app. You can still follow a class and write in the chat.');
+  const L = await line; if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) throw no('This browser cannot make calls. Open the link in Chrome or Safari, not inside another app. You can still follow a class and write in the chat.');
   say('Looking for the way out of this network'); const { ICE } = await import('./js/net/board.js'), pc = new RTCPeerConnection({ iceServers: ICE }), seen = []; pc.onicecandidate = (e) => e.candidate && seen.push(e.candidate); pc.createDataChannel('x'); await pc.setLocalDescription(await pc.createOffer()); await Promise.race([new Promise((r) => { pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && r(); }), pause(9000)]); pc.close();
   // Seen from outside, a phone has a door. The same door for everybody: others find it. A new door for each: only some will
-  const out = seen.filter((c) => c.type === 'srflx'), doors = new Set(out.map((c) => c.port)).size; if (!out.length) return soft('This network refuses direct calls. Try Wi-Fi. Everything else in a room still works.');
+  const out = seen.filter((c) => c.type === 'srflx'), doors = new Set(out.map((c) => c.port)).size;
+  if (L?.can >= 2) return !out.length ? 'Work. This network refuses direct calls, so voices and pictures go through the class server or the video server.' : doors > 1 ? 'Work. This network allows direct calls with some people only. The others are reached through the class server or the video server.' : 'Work. This network allows direct calls. Where one is not possible, the class server or the video server helps.';
+  if (!out.length) return soft('This network refuses direct calls, and the class server that could help does not answer. Try Wi-Fi. Everything else in a room still works.');
   return doors > 1 ? soft('Work with most people. This network is strict, so a call to somebody on another strict network can fail.') : 'Work. This network allows direct calls.';
+});
+row('Calls with a big class', 'Waiting for the class server', async (say) => {
+  tell = say; const L = await line; tell = () => {}; if (!window.RTCPeerConnection) { L?.close(); throw no('This browser cannot make calls.'); } const { bigClass } = await import('./js/far/check.js'), r = await bigClass(L, say); L?.close(); return r.ok ? r.text : soft(r.text);
 });
 row('Reading aloud', 'Looking for a voice', async () => {
   const s = window.speechSynthesis; if (!s) return soft('This browser has no voice of its own, so lessons cannot be read aloud here.'); let l = s.getVoices(); for (let n = 0; !l.length && n < 20; n++) { await pause(150); l = s.getVoices(); }

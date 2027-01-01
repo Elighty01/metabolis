@@ -21,7 +21,7 @@ export class Far {
   /** line: see line.js. sound(): an AudioContext. change(): something to hear or see is different now. play(a): starts an audio element, if the app has its own way to do that */
   constructor({ line, sound, change, play }) {
     Object.assign(this, { line, change, sound, F: null, els: new Map(), slow: new Map(), stills: new Map(), spoke: new Map(), used: 0, over: false, play: play || (a => a.play().catch(none)) });
-    this.R = new Relay({ sound, codec: new URL('../../vendor/voice/voice.wasm', import.meta.url), voice: s => { this.relayed = s.getAudioTracks()[0]; this.hang('relay', s); this.tell(); }, picture: (id, b) => this.still_(id, b), state: () => this.again(), key: () => setTimeout(() => !this.over && this.R.live && this.R.start(line.at), 900) });
+    this.R = new Relay({ sound, codec: new URL('../../vendor/voice/voice.wasm', import.meta.url), voice: s => { this.hang('relay', s); this.tell(); }, picture: (id, b) => this.still_(id, b), state: () => this.again(), key: () => setTimeout(() => !this.over && this.R.live && this.R.start(line.at), 900) });
     this.off = [line.on('news', w => { if (w === 'in') this.F?.remind(); this.again(); this.tell(); }), line.on('change', () => this.again())]; this.beat = setInterval(() => this.again(), 1000); this.meter = setInterval(() => this.measure(), 4000); this.pcs = new WeakMap();
     this.wake = () => { if (!document.hidden) { this.F?.wake(); this.again(); } }; document.addEventListener('visibilitychange', this.wake); addEventListener('online', this.wake);
   }
@@ -43,15 +43,18 @@ export class Far {
   /** The camera (v) or screen (s) of somebody as a stream, or null. And the last still picture, or null. */
   picture(id, w = 'v') { return this.F?.got(this.card(id)?.[w], true) || null; }
   still(id) { return this.stills.get(id) || null; }
-  /** The voices that arrive, as tracks, for somebody who passes them on. */
-  get tracks() { const o = new Map(); for (const [id, a] of this.els) { const t = a.srcObject?.getAudioTracks()[0]; if (t && (id !== 'relay' || this.R.a.length)) o.set(id, t); } return o; }
+  /** A voice from the video server as a track, or null, for somebody who passes it on. And all the voices together that the class server brings. */
+  track(id) { return this.els.get(id)?.srcObject?.getAudioTracks()[0] || null; }
+  get relayed() { return this.R.a.length ? this.track('relay') : null; }
+  /** While this is true the voices arrive but make no sound here. */
+  set silent(x) { if (x === !!this.dumb) return; this.dumb = x; for (const a of this.els.values()) a.muted = x; }
 
   // ---- the round: called by the app when something has changed, and every second from here
   /** to: the ids of those who depend on this way to hear me. voice: my microphone while I speak; rest: the same while it is muted, with its track switched off.
    *  camera, screen: tracks or nothing. take: whom I want from here: { id, a: may be heard, mic: the microphone is on, v: 0, 1 small, 2 large, s: the screen, first, talk } */
   round(o) {
     if (this.over) return; this.last = o; const L = this.line, me = L.id, t = now();
-    if (L.can >= 3 && !this.F) this.F = new Sfu({ ask: (op, d) => L.ask(op, d), ice: async () => ways(await L.ice()), change: () => { this.say(); this.again(); this.tell(); } }); else if (L.can < 3 && L.up && this.F) { this.F.close(); this.F = null; this.slow.clear(); } const F = this.F, has = id => F?.ok ? this.card(id) : null;
+    if (L.can >= 3 && !this.F) this.F = new Sfu({ ask: (op, d) => L.ask(op, d), ice: async () => ways(await L.ice()), change: () => { this.say(); this.again(); this.tell(); } }), this.tell(); else if (L.can < 3 && L.up && this.F) { this.F.close(); this.F = null; this.slow.clear(); } const F = this.F, has = id => F?.ok ? this.card(id) : null;
     // what I send. A voice stays there for a while after it was muted, so that the next first word is not lost. A picture goes out only while somebody shows it
     let cam = 0, scr = 0; if (F?.ok) for (const s of L.people.values()) { const b = s.sf && s.vw && typeof s.vw === 'object' ? s.vw[me] | 0 : 0; cam |= b & 3; scr |= b & 4; } if (cam) this.camAt = t; if (cam & 2) this.bigAt = t; if (scr) this.scrAt = t; if (o.voice) this.voiceAt = t;
     const big = t - (this.bigAt || 0) < 12000, mic = o.voice || (o.rest && F?.mine.a?.track === o.rest && t - (this.voiceAt || 0) < 90000 ? o.rest : null);
@@ -71,7 +74,7 @@ export class Far {
   late(id, w, c) { const k = id + w, t = now(); if (!c) { this.slow.delete(k); return true; } if (this.F.live(c[w])) { this.slow.delete(k); return false; } if ((w === 'a' ? this.R.a : this.R.v).includes(id)) return true; if (!this.slow.has(k)) this.slow.set(k, t); return t - this.slow.get(k) >= LATE; }
 
   // ---- hearing
-  hang(id, s) { let a = this.els.get(id); if (!a) this.els.set(id, a = audioTag()); a.srcObject = s; a.muted = false; this.play(a); this.tell(); }
+  hang(id, s) { let a = this.els.get(id); if (!a) this.els.set(id, a = audioTag()); a.srcObject = s; a.muted = !!this.dumb; this.play(a); this.tell(); }
   unhang(id) { const a = this.els.get(id); if (!a) return; this.els.delete(id); giveBack(a); this.tell(); }
   /** After a tap: starts what the browser has held back. */
   unlock() { for (const a of this.els.values()) if (a.srcObject) this.play(a); }

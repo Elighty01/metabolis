@@ -47,7 +47,10 @@ export class Line {
   /** A question about the video server, see sfu.js. */
   ask(op, d) { return new Promise((ok, no) => { const n = ++this.n; this.asks.set(n, { ok, no, t: setTimeout(() => this.deny(n, 'line', 'the class server did not answer'), 12000) }); if (!this.text({ t: 'sfu', n, op, ...d })) this.deny(n, 'line', 'no line to the class server'); }); }
   /** Servers that help two phones to find each other. */
-  ice() { return !this.up ? Promise.resolve(STUN) : new Promise(f => { const t = setTimeout(() => f(STUN), 3000); this.iced = s => { clearTimeout(t); f(Array.isArray(s) && s.length ? s : STUN); }; this.text({ t: 'ice' }); }); }
+  ice() {
+    if (this.known && Date.now() - this.knownAt < 36e5) return Promise.resolve(this.known); if (!this.up) return Promise.resolve(STUN);
+    return this.icing ||= new Promise(f => { const t = setTimeout(() => f(STUN), 3000); this.iced = s => { clearTimeout(t); if (Array.isArray(s) && s.length) { this.known = s; this.knownAt = Date.now(); } f(this.known || STUN); }; this.text({ t: 'ice' }); }).finally(() => { this.icing = null; });
+  }
   /** What relay.js needs for its own line. */
   get at() { return { url: this.url.replace(/ws$/, 'av'), room: this.room, id: this.id, key: this.key }; }
   /** For the one who leads the class: lock (1 or 0, with in: the ids that may stay) or out: ids to show out. own is a secret of theirs that proves the room is theirs. */

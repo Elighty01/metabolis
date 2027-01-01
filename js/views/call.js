@@ -7,8 +7,8 @@ import { callFor, callable, canShare, stepFor, wakeServer } from '../net/call.js
 
 const names = (L) => L.map((p) => p.n).join(', ');
 const MANY = 6; // above this many people the wall shows the teacher large, and of the others only as many as fit
-// who comes first on a full wall: a shared screen, the teacher, whoever has the floor, me, raised hands, then the rest
-const rank = (p) => (p.screen && p.shown ? 0 : p.host ? 1 : p.floor ? 2 : p.me ? 3 : p.h ? 4 : p.shown ? 5 : 6);
+// who comes first on a full wall: a shared screen, the teacher, whoever has the floor, me, raised hands, then the rest. The first three are shown large when there is a picture of them
+const rank = (p) => (p.me ? 3 : p.screen && p.shown ? 0 : p.host ? 1 : p.floor ? 2 : p.h ? 4 : p.shown ? 5 : 6), large = (p) => rank(p) < 3 && p.shown;
 
 export function lectureBar(room) {
   const call = callFor(room);
@@ -66,7 +66,7 @@ export function lectureBar(room) {
     strip.hidden = !call.live; if (!call.live) return;
     const L = call.seats(), here = L.filter((p) => p.here), scr = here.find((p) => p.screen && !p.me); if (scr && big.auto !== scr.id) big.id = big.auto = scr.id; else if (!scr && big.auto) { if (big.id === big.auto) big.id = null; big.auto = null; } // a shared screen is what everybody wants to see
     if (big.id && !here.some((p) => p.id === big.id)) big.id = null;
-    const many = !big.id && here.length > MANY, room4 = matchMedia('(min-width:700px)').matches ? 16 : 9, line = many ? here.slice().sort((a, b) => rank(a) - rank(b)) : here, show = big.id ? here.filter((p) => p.id === big.id) : line.slice(0, many && line.length > room4 ? room4 - 1 : 99), rest = here.length - show.length;
+    const many = !big.id && here.length > MANY, wide = matchMedia('(min-width:700px)').matches, line = many ? here.slice().sort((a, b) => rank(a) - rank(b)) : here, n = line.filter(large).length, room4 = n ? n + (wide ? 11 : 5) : wide ? 22 : 10, show = big.id ? here.filter((p) => p.id === big.id) : line.slice(0, many && line.length > room4 ? room4 - 1 : 99), rest = here.length - show.length;
     const els = show.map(seat); if (many && rest) { moreB.textContent = `+${rest}`; moreB.setAttribute('aria-label', `${rest} more people`); els.push(moreB); } if (els.length !== wall.children.length || els.some((e, i) => e !== wall.children[i])) wall.replaceChildren(...els);
     wall.classList.toggle('one', show.length === 1); wall.classList.toggle('many', many); wall.dataset.n = Math.min(show.length, 9); hearB.hidden = !call.blocked;
     call.look(show.filter((p) => p.shown && !p.me).map((p) => p.id), show.length < 3);
@@ -74,7 +74,7 @@ export function lectureBar(room) {
     micB.classList.toggle('off', !call.mic); micB.setAttribute('aria-label', call.mic ? 'Turn the microphone off' : 'Turn the microphone on'); fill(micB, icon(call.mic ? 'mic' : 'micoff', 22));
     camB.classList.toggle('off', !call.cam); camB.setAttribute('aria-label', call.cam ? 'Turn the camera off' : 'Turn the camera on'); fill(camB, icon(call.cam ? 'cam' : 'camoff', 22));
     scrB.hidden = !canShare() || !(room.isHost || room.state?.floor === room.me || call.step.seen === 'all'); scrB.classList.toggle('on', !!call.screen); scrB.setAttribute('aria-label', call.screen ? 'Stop showing your screen' : 'Show your screen');
-    const step = call.step, hands = L.filter((p) => p.h && !p.me);
+    const step = call.step, hands = L.filter((p) => p.h && !p.me && !p.floor);
     const mine = L.find((p) => p.me);
     note.textContent = hands.length && room.isHost ? `${names(hands.slice(0, 3))}${hands.length > 3 ? ` and ${hands.length - 3} more` : ''} ${hands.length > 1 ? 'have' : 'has'} a hand up. Tap a face to give the floor.`
       : mine && !mine.stage && !call.open ? 'Only the teacher is heard now. Raise your hand to speak.' : scr && big.id === scr.id ? `${scr.n} shows their screen. Tap it to fill yours.` : call.screen ? 'The class sees your screen.'

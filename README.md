@@ -42,7 +42,7 @@ The front page loads about 2 MB of data, a lesson often less than one. Models lo
 | Inside Claude, as a shared page | Through Claude's own live rooms, for signed-in people the page was shared with. The AI tutor and the class question board work here too. |
 | Neither is possible | Between tabs of the same browser |
 
-If something does not work on somebody's phone, let them open `check.html` (Me > Check this phone). It tests 3D, downloads, offline use, rooms, calls and the voice, and says in plain words what is wrong.
+If something does not work on somebody's phone, let them open `check.html` (Me > Check this phone). It tests 3D, downloads, offline use, rooms, calls, the video server and the voice, and says in plain words what is wrong.
 
 The relays are listed in `RELAYS` in `js/config.js`. Volunteers run them, and they come and go. The list has twelve, and a room needs only one. Playing this way uses less than half a megabyte a minute. If rooms stop connecting one day, run `node tools/relays.mjs` to see which ones still answer, and replace the others.
 
@@ -51,6 +51,24 @@ Whoever opens the room leads it. If they leave, the next person takes over with 
 Somebody who was shown out is recognised by a random mark of their browser, not by their name. This keeps a class tidy. It is not a lock: a person who knows how can clear the mark, so open a new room if it matters.
 
 A class of up to about six can all see and hear one another. In a bigger one only the teacher and whoever has the floor are sent, because every phone sends its own copy to each listener. For a very large class use the link to Zoom or Google Meet beside the room.
+
+## Voice and video
+
+The camera at the top of a room opens a call: everybody can see and hear each other while the lesson or the game goes on. Nothing is recorded. Somebody who only wants to listen is not asked for a microphone. In a class of more than twelve only the teacher and whoever has the floor are seen and heard, because thirty open microphones are no lesson.
+
+A voice or a picture can reach the others in three ways. The app picks the way by itself, and changes over when one of them breaks down.
+
+| Way | When | What arrives |
+|---|---|---|
+| Straight from browser to browser | Up to four people, and bigger classes when nothing else is there | Voice and live video |
+| By a video server | In bigger classes, and on networks that refuse direct connections | Voice and live video, for thirty people and more |
+| By the class server | For whoever cannot be reached in the other two ways | Voice and small still pictures |
+
+The class server is the one of [Bodybase](https://github.com/Elighty01/Bodybase). Its address is `rooms` in `js/config.js`. It sleeps when nobody needs it and takes up to a minute to wake. A call does not wait for it, and rooms, lessons and games do not need it at all.
+
+The video server is a free account at Cloudflare, which has to be added to the class server once, for all three apps: see [A video server for big classes](https://github.com/Elighty01/Bodybase#a-video-server-for-big-classes). Without it the teacher reaches ten people with live video, and the others hear the voice and see still pictures.
+
+An hour costs a listener about 15 MB for the voice and 180 MB more for the picture of the teacher.
 
 ## How the leaderboards work
 
@@ -87,6 +105,7 @@ The name, the points and the ranks are in `js/config.js`.
 | `js/views/` | the pages. `teach.js` is what a teacher needs in a room, `ink.js` draws on the model, `call.js` holds the faces |
 | `js/games/` | the games. `shell.js` is the frame around all of them, `list.js` their names and levels, `sugar.js` the blood behind Glucose Keeper |
 | `js/net/` | rooms and leaderboards. `room.js` is what a room does, `board.js` is how people are connected outside Claude, `scores.js` keeps the leaderboards |
+| `js/far/` | calls by the video server and the class server. The same files are in PhysioQuest, and most of them in Bodybase. After a change, copy them to the other two |
 | `assets/` | models, pictures, molecule coordinates |
 | `studio/` | the scripts that made the models and pictures |
 | `tools/` | server and checks |
