@@ -7,8 +7,8 @@
 import { Sfu } from './sfu.js';
 import { Relay } from './relay.js';
 const now = () => Date.now(), EARS = 16, LATE = 4000, none = () => {};      // EARS: how many open microphones one phone takes at once. LATE: how long the video server gets before the class server helps
-/** What somebody says about the video server: { a, v, s }, each [connection, proof, name]. Or null. */
-const card = c => { if (!c || c.r !== 1) return null; const e = x => Array.isArray(x) && x.length === 3 && x.every(q => typeof q === 'string' && q.length < 90) ? x : undefined; return { a: e(c.a), v: e(c.v), s: e(c.s) }; };
+/** What somebody says about the video server: { a, v, w, s }, each [connection, proof, name]. Or null. v is their camera, w a small version of it. */
+const card = c => { if (!c || c.r !== 1) return null; const e = x => Array.isArray(x) && x.length === 3 && x.every(q => typeof q === 'string' && q.length < 90) ? x : undefined; return { a: e(c.a), v: e(c.v), w: e(c.w), s: e(c.s) }; };
 const ways = L => [{ urls: 'stun:stun.cloudflare.com:3478' }, ...L.filter(s => /^turns?:/.test([s?.urls].flat()[0] || ''))];      // the video server itself has a public address. A phone needs only to learn its own, or a TURN server that passes everything on
 /** The players for voices. An iPhone lets a sound start only in a tap, or later when that player was started once in a tap. So the button that joins the call calls prime, which starts a few with silence. */
 const pool = []; let still = null, from = null;
@@ -31,7 +31,7 @@ export class Far {
   // ---- what the app can ask
   /** Is there a line to the class server, so that people can be reached this way at all? */
   get on() { return this.line.up || !!this.F?.ok && this.line.can >= 3; }
-  card(id) { return card(this.line.people.get(id)?.sf); }
+  card(id) { return card(this.line.who(id)?.sf); }
   /** Can this person and I both use the video server? */
   both(id) { return !!this.F?.ok && !!this.card(id); }
   /** May the class server itself pass on a voice to or from this person? */
@@ -41,7 +41,9 @@ export class Far {
   /** How a person's voice reaches me: 'video', 'server' or ''. */
   way(id) { return this.both(id) ? 'video' : this.helps(id) ? 'server' : ''; }
   /** The camera (v) or screen (s) of somebody as a stream, or null. And the last still picture, or null. */
-  picture(id, w = 'v') { return this.F?.got(this.card(id)?.[w], true) || null; }
+  picture(id, w = 'v') { const c = this.card(id), F = this.F; if (!c || !F) return null; if (w === 's') return F.got(c.s, true); const big = (this.wish?.[id] & 3) > 1; return F.got(big ? c.v : c.w, true) || F.got(big ? c.w : c.v, true); }
+  /** Is my own connection too weak for moving pictures at the moment? Then the voices come first, and still pictures take their place. */
+  get weak() { return (this.F?.level || 0) > 1; }
   still(id) { return this.stills.get(id) || null; }
   /** A voice from the video server as a track, or null, for somebody who passes it on. And all the voices together that the class server brings. */
   track(id) { return this.els.get(id)?.srcObject?.getAudioTracks()[0] || null; }
@@ -56,13 +58,17 @@ export class Far {
     if (this.over) return; this.last = o; const L = this.line, me = L.id, t = now();
     if (L.can >= 3 && !this.F) this.F = new Sfu({ ask: (op, d) => L.ask(op, d), ice: async () => ways(await L.ice()), change: () => { this.say(); this.again(); this.tell(); } }), this.tell(); else if (L.can < 3 && L.up && this.F) { this.F.close(); this.F = null; this.slow.clear(); } const F = this.F, has = id => F?.ok ? this.card(id) : null;
     // what I send. A voice stays there for a while after it was muted, so that the next first word is not lost. A picture goes out only while somebody shows it
-    let cam = 0, scr = 0; if (F?.ok) for (const s of L.people.values()) { const b = s.sf && s.vw && typeof s.vw === 'object' ? s.vw[me] | 0 : 0; cam |= b & 3; scr |= b & 4; } if (cam) this.camAt = t; if (cam & 2) this.bigAt = t; if (scr) this.scrAt = t; if (o.voice) this.voiceAt = t;
-    const big = t - (this.bigAt || 0) < 12000, mic = o.voice || (o.rest && F?.mine.a?.track === o.rest && t - (this.voiceAt || 0) < 90000 ? o.rest : null);
-    F?.send({ a: mic && o.to.some(has) ? { track: mic, kb: 28 } : null, v: o.camera && t - (this.camAt || 0) < 20000 ? { track: o.camera, kb: big ? 420 : 120, fps: big ? 18 : 12, scale: this.scale(o.camera, big ? 360 : 180) } : null, s: o.screen && t - (this.scrAt || 0) < 20000 ? { track: o.screen, kb: 900, fps: 8, scale: this.scale(o.screen, 1080) } : null });
+    let cam = 0, scr = 0; if (F?.ok) for (const s of L.people.values()) { const b = s.sf && s.vw && typeof s.vw === 'object' ? s.vw[me] | 0 : 0; cam |= b & 3; scr |= b & 4; } if (cam & 1) this.weeAt = t; if (cam & 2) this.bigAt = t; if (scr) this.scrAt = t; if (o.voice) this.voiceAt = t;
+    const on = at => t - (at || 0) < 20000, mic = o.voice || (o.rest && F?.mine.a?.track === o.rest && t - (this.voiceAt || 0) < 90000 ? o.rest : null);
+    F?.send({ a: mic && o.to.some(has) ? { track: mic, kb: 28 } : null, v: o.camera && on(this.bigAt) ? { track: o.camera, kb: 420, fps: 18, scale: this.scale(o.camera, 360) } : null, w: o.camera && on(this.weeAt) ? { track: o.camera, kb: 110, fps: 12, scale: this.scale(o.camera, 180) } : null, s: o.screen && on(this.scrAt) ? { track: o.screen, kb: 900, fps: 8, scale: this.scale(o.screen, 1080) } : null });
     // what I take
-    const T = o.take.filter(p => L.people.has(p.id)), A = [], V = [], ra = [], rv = [], wish = {}, here = new Set(); for (const p of T) if (p.talk || p.first) this.spoke.set(p.id, t);
-    const ears = T.filter(p => p.a).sort((x, y) => !!y.first - !!x.first || (this.spoke.get(y.id) || 0) - (this.spoke.get(x.id) || 0)).slice(0, EARS); for (const p of ears) { const c = has(p.id); if (c?.a) A.push([...c.a, 0]); if (p.mic && this.late(p.id, 'a', c)) ra.push(p.id); }
-    for (const p of T) { if (!p.v && !p.s) continue; const c = has(p.id); wish[p.id] = (p.v ? p.v > 1 ? 2 : 1 : 0) | (p.s ? 4 : 0); if (p.v && c?.v) V.push([...c.v, 1]); if (p.s && c?.s) V.push([...c.s, 1]); if (p.s ? this.late(p.id, 's', c) : this.late(p.id, 'v', c)) rv.push(p.id); }
+    const T = o.take.filter(p => L.who(p.id)), A = [], V = [], ra = [], rv = [], wish = {}, here = new Set(); for (const p of T) if (p.talk || p.first) this.spoke.set(p.id, t);
+    const ears = T.filter(p => p.a).sort((x, y) => !!y.first - !!x.first || (this.spoke.get(y.id) || 0) - (this.spoke.get(x.id) || 0)).slice(0, EARS); for (const p of ears) { const c = has(p.id); if (c?.a) A.push([...c.a, 0]); if (p.mic && this.late(p.id, 'a', c, F?.live(c?.a))) ra.push(p.id); }
+    const weak = F?.level || 0; for (const p of T) {
+      if (!p.v && !p.s) continue; const c = has(p.id); if (weak > 1 && c) { rv.push(p.id); continue; } const big = p.v > 1 && !weak, want = big ? 'v' : 'w', was = big ? 'w' : 'v'; wish[p.id] = (p.v ? big ? 2 : 1 : 0) | (p.s ? 4 : 0);
+      if (p.v && c?.[want]) V.push([...c[want], 1]); if (p.v && c?.[was] && F.live(c[was]) && !F.live(c[want])) V.push([...c[was], 1]); if (p.s && c?.s) V.push([...c.s, 1]);      // the old size stays until the new one is there
+      if (p.s ? this.late(p.id, 's', c, F?.live(c?.s)) : this.late(p.id, 'v', c, F?.live(c?.v) || F?.live(c?.w))) rv.push(p.id);
+    }
     F?.take([...A, ...V]); this.wish = wish; this.talk = o.talk; this.say();
     for (const p of ears) { const s = F?.got(has(p.id)?.a); if (!s) continue; here.add(p.id); if (this.els.get(p.id)?.srcObject !== s) this.hang(p.id, s); } for (const id of [...this.els.keys()]) if (id !== 'relay' && !here.has(id)) this.unhang(id);
     const R = this.R; if (L.can < 2 || L.spent) { if (R.live) { R.end(); this.unhang('relay'); } } else { const w = L.wanted, pic = o.screen || o.camera; if (!R.live && L.up && (ra.length || rv.length || w.a && o.voice || w.v && pic)) R.start(L.at); R.want(ra, rv.slice(0, 4)); R.speak(w.a ? o.voice : null); this.shots(w.v ? pic : null, w.v, !!o.screen); }
@@ -71,7 +77,7 @@ export class Far {
   scale(track, side) { const { width: w = 640, height: h = 480 } = track.getSettings?.() || {}; return Math.max(1, Math.round(Math.min(w, h) / side * 100) / 100); }
   say() { const s = this.F?.card || null, w = this.wish || {}, k = JSON.stringify([s, w, this.talk]); if (k === this.said) return; this.said = k; this.line.set({ sf: s, vw: Object.keys(w).length ? w : null, k: this.talk ? 1 : null }); }
   /** Has the video server not brought this, and will it not in a moment? Then the class server has to help. Where it helps already, it goes on until the other way stands. */
-  late(id, w, c) { const k = id + w, t = now(); if (!c) { this.slow.delete(k); return true; } if (this.F.live(c[w])) { this.slow.delete(k); return false; } if ((w === 'a' ? this.R.a : this.R.v).includes(id)) return true; if (!this.slow.has(k)) this.slow.set(k, t); return t - this.slow.get(k) >= LATE; }
+  late(id, w, c, live) { const k = id + w, t = now(); if (!c) { this.slow.delete(k); return true; } if (live) { this.slow.delete(k); return false; } if ((w === 'a' ? this.R.a : this.R.v).includes(id)) return true; if (!this.slow.has(k)) this.slow.set(k, t); return t - this.slow.get(k) >= LATE; }
 
   // ---- hearing
   hang(id, s) { let a = this.els.get(id); if (!a) this.els.set(id, a = audioTag()); a.srcObject = s; a.muted = !!this.dumb; this.play(a); this.tell(); }

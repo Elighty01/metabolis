@@ -2,11 +2,12 @@
 // The class server stands in between and holds the key to the account (sfu.js there). This file is the same in Bodybase, Metabolis and PhysioQuest.
 //
 //   F = new Sfu({ ask, ice, change })     ask(op, data): a question to the class server. ice(): servers that help to find a way. change(): something is different now
-//   F.send({ a, v, s })                   what I send: voice, picture, screen. Each is { track, kb, fps, scale }, or left out when it ends
+//   F.send({ a, v, w, s })                what I send: voice, picture, a small version of the picture, screen. Each is { track, kb, fps, scale }, or left out when it ends
 //   F.take([[connection, proof, name, 1 for a picture], ...])      what I want to have. These come from the cards of the others
-//   F.card                                what the others must know of me: { r: 1 I can use the video server, a: [connection, proof, name], v, s }, or null
+//   F.card                                what the others must know of me: { r: 1 I can use the video server, a: [connection, proof, name], v, w, s }, or null
 //   F.got(card entry, begun)              what has arrived of it: a MediaStream, or null. begun: only once there is something to hear or see
 //   F.live(card entry)                    is it running at this moment?
+//   F.level                               how weak my own connection is: 0 good, 1 small pictures only, 2 no moving pictures, so that the voices get through
 const RTC = globalThis.RTCPeerConnection, none = () => {}, now = () => Date.now(), nap = ms => new Promise(f => setTimeout(f, ms)), word = () => Math.random().toString(36).slice(2, 10) || 'x', name = e => e[0] + '/' + e[2];
 const ABLE = !!RTC && typeof CompressionStream === 'function', LINK = 9000, WORN = 24;                      // how long a new connection may take, and how many ended sounds and pictures it may carry along before a fresh one takes its place
 const flow = async (s, S) => new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new S('deflate'))).arrayBuffer());
@@ -15,7 +16,7 @@ const pack = async t => { const b = await flow(t, CompressionStream); let s = ''
 const thrifty = sdp => { const pt = /a=rtpmap:(\d+) opus/i.exec(sdp)?.[1]; if (!pt) return sdp; const f = `a=fmtp:${pt} minptime=10;useinbandfec=1;usedtx=1;stereo=0;maxaveragebitrate=28000`, r = new RegExp(`a=fmtp:${pt} .*`); sdp = r.test(sdp) ? sdp.replace(r, f) : sdp.replace(new RegExp(`(a=rtpmap:${pt} .*)`), '$1\r\n' + f); return /a=ptime/.test(sdp) ? sdp : sdp.replace(f, f + '\r\na=ptime:40'); };
 const gathered = pc => pc.iceGatheringState === 'complete' ? null : new Promise(f => { const t = setTimeout(f, 1200); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); f(); } }); });
 const linked = pc => new Promise((ok, no) => { const t = setTimeout(() => no(new Error('no way through')), LINK), see = () => { const s = pc.connectionState; if (s === 'connected') { clearTimeout(t); ok(); } else if (s === 'failed' || s === 'closed') { clearTimeout(t); no(new Error('no way through')); } }; pc.addEventListener('connectionstatechange', see); see(); });
-const parcels = async (pc, type) => { const o = new Map(); try { (await pc.getStats()).forEach(x => { if (x.type === type) o.set(x.mid ?? '', (o.get(x.mid ?? '') || 0) + (x.packetsReceived || 0) + (x.packetsSent || 0)); }); } catch { /* closed meanwhile */ } return o; };
+const parcels = async (pc, type) => { const o = new Map(); o.lost = o.rtt = 0; try { (await pc.getStats()).forEach(x => { if (x.type === type) { o.set(x.mid ?? '', (o.get(x.mid ?? '') || 0) + (x.packetsReceived || 0) + (x.packetsSent || 0)); o.lost += x.packetsLost || 0; } else if (x.type === 'candidate-pair' && x.nominated) o.rtt = x.currentRoundTripTime || 0; }); } catch { /* closed meanwhile */ } return o; };
 
 class Line {                                       // a connection with the video server
   constructor(F) { this.F = F; }
@@ -55,12 +56,12 @@ class Take extends Line {                          // everything that I take
 }
 
 export class Sfu {
-  constructor({ ask, ice, change }) { Object.assign(this, { ask, ice, change, mine: {}, pubs: new Map(), want: new Map(), bad: new Map(), down: null, old: null, trust: ABLE, fails: { up: 0, down: 0 }, pauses: 0, rest: 0, over: false }); this.beat = setInterval(() => this.care(), 5000); }
+  constructor({ ask, ice, change }) { Object.assign(this, { ask, ice, change, mine: {}, pubs: new Map(), want: new Map(), bad: new Map(), down: null, old: null, trust: ABLE, fails: { up: 0, down: 0 }, pauses: 0, rest: 0, level: 0, hold: 0, step: 20000, over: false }); this.beat = setInterval(() => this.care(), 3000); }
   tell() { if (this.telling || this.over) return; this.telling = true; queueMicrotask(() => { this.telling = false; if (!this.over) this.change?.(); }); }
   /** While this is true I can use the video server. After two failures in a row it is not, until a small test succeeds. */
   get ok() { return this.trust && !this.over; }
   get card() { if (!this.ok) return null; const c = { r: 1 }; for (const [k, p] of this.pubs) if (p.up && !p.over) c[k] = [p.s, p.g, p.n]; return c; }
-  send(m) { for (const k of ['a', 'v', 's']) { const x = m[k]?.track?.readyState === 'live' ? m[k] : null, was = this.mine[k]; if (!x) delete this.mine[k]; else if (!was || was.track !== x.track || was.kb !== x.kb || was.scale !== x.scale || was.fps !== x.fps) this.mine[k] = x; else continue; this.sync(); } }
+  send(m) { for (const k of ['a', 'v', 'w', 's']) { const x = m[k]?.track?.readyState === 'live' ? m[k] : null, was = this.mine[k]; if (!x) delete this.mine[k]; else if (!was || was.track !== x.track || was.kb !== x.kb || was.scale !== x.scale || was.fps !== x.fps) this.mine[k] = x; else continue; this.sync(); } }
   take(L) { const w = new Map(); for (const e of L) if (Array.isArray(e) && typeof e[0] === 'string' && typeof e[2] === 'string') w.set(name(e), [e[0], e[1], e[2], e[3] ? 1 : 0]); if ([...w.keys()].join() === [...this.want.keys()].join()) return; this.want = w; this.sync(); }
   find(e) { if (!Array.isArray(e)) return null; const k = name(e); return this.down?.has.get(k) || this.old?.has.get(k) || null; }
   got(e, begun) { const q = this.find(e); return q && (q.live || !begun) ? q.stream : null; }
@@ -97,7 +98,13 @@ export class Sfu {
   async care() {                                   // is everything still running? The video server forgets what has been silent for half a minute
     if (this.over || this.caring || document.hidden) return; this.caring = true; const t = now(), d = this.down;
     for (const p of [...this.pubs.values()]) if (p.up && !p.over) { const n = [...(await parcels(p.pc, 'outbound-rtp')).values()].reduce((a, b) => a + b, 0); if (n !== p.seen) { p.seen = n; p.at = t; } else if (t - p.at > 14000) this.lost(p); }
-    if (d?.up && !d.over) { const c = await parcels(d.pc, 'inbound-rtp'); for (const [k, q] of d.has) { const n = c.get(q.mid) || 0; if (n !== q.n) { q.n = n; q.at = t; this.bad.delete(k); if (!q.live) { q.live = true; this.tell(); } } else if (t - q.at > 12000 && !q.dead) { q.dead = true; this.later(k); this.sync(0); } } } this.caring = false;
+    if (d?.up && !d.over) { const c = await parcels(d.pc, 'inbound-rtp'); this.feel(d, c, t); for (const [k, q] of d.has) { const n = c.get(q.mid) || 0; if (n !== q.n) { q.n = n; q.at = t; this.bad.delete(k); if (!q.live) { q.live = true; this.tell(); } } else if (t - q.at > 12000 && !q.dead) { q.dead = true; this.later(k); this.sync(0); } } } this.caring = false;
+  }
+  /** Is too much coming in for my connection? The video server sends everybody the same and does not notice. So I take less: first small pictures, then none. After a while I try again, later each time when that was too early. */
+  feel(d, c, t) {
+    const all = [...c.values()].reduce((a, b) => a + b, 0), got = all - (d.all ?? all), lost = c.lost - (d.lost ?? c.lost); d.all = all; d.lost = c.lost; if (t < (this.deaf || 0)) return; const part = got + lost > 40 ? lost / (got + lost) : 0, bad = part > .07 || c.rtt > 1.6; this.sore = bad ? (this.sore || 0) + (part > .2 ? 2 : 1) : 0;
+    if (this.sore > 1 && this.level < 2) { this.step = t - (this.better || 0) < 25000 ? Math.min(3e5, this.step * 2) : 20000; this.level++; this.sore = 0; this.hold = t + this.step; this.deaf = t + 6500; this.tell(); }      // what was on its way already must not count against the new size
+    else if (bad) this.hold = Math.max(this.hold, t + 15000); else if (this.level && t > this.hold) { this.level--; this.better = t; this.hold = t + 20000; this.tell(); }
   }
   /** The page comes back to the front, or the network has changed: do not wait for the clock. */
   wake() { if (this.over) return; if (!this.trust && this.why?.no !== 'off' && this.why?.no !== 'spent') this.probe(); else this.sync(0); for (const l of [this.down, ...this.pubs.values()]) if (l?.up && /disconnected|failed/.test(l.pc.connectionState)) this.lost(l); }

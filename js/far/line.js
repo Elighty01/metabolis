@@ -4,7 +4,7 @@
 //
 //   L = new Line(server, room)            server: for instance bodybase-rooms.onrender.com. room: see roomName
 //   L.on('change' | 'news' | 'hear' | 'out', f)      somebody's state changed; the server can do more or less than before, or needs something from me; a message (from, data); not welcome here
-//   L.id, L.people (id -> state), L.set(patch), L.tell(to, data), L.close()
+//   L.id, L.people (id -> state), L.who(id), L.set(patch), L.tell(to, data), L.close()
 import { diff, patch } from './patch.js';
 const rnd = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => (b % 36).toString(36)).join(''), local = a => /^(localhost|127\.|\[::1\])/.test(a), HI = '{"t":"hi"}', STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
 const SLIP = 'bodybase.relay', kept = () => { try { return localStorage.getItem(SLIP) || ''; } catch { return ''; } }, keep = v => { try { localStorage.setItem(SLIP, v); } catch { /* private mode */ } };      // what the server has passed on this month, signed by it. A free server forgets this when it sleeps, so phones keep it
@@ -15,7 +15,7 @@ export async function roomName(app, code) { const b = new Uint8Array(await crypt
 
 export class Line {
   constructor(server, room) {
-    Object.assign(this, { server, room, id: rnd(12), people: new Map(), mine: {}, sent: {}, up: false, can: 0, video: null, wanted: { a: 0, v: 0 }, spent: false, key: '', f: {}, asks: new Map(), n: 0, tries: 0, over: false, law: null, pass: rnd(16), heard: 0 });
+    Object.assign(this, { server, room, id: rnd(12), people: new Map(), ghosts: new Map(), mine: {}, sent: {}, up: false, can: 0, video: null, wanted: { a: 0, v: 0 }, spent: false, key: '', f: {}, asks: new Map(), n: 0, tries: 0, over: false, law: null, pass: rnd(16), heard: 0 });
     this.url = `ws${local(server) ? '' : 's'}://${server}/ws`; this.beat = setInterval(() => this.text(HI, true), 24e4);      // somebody who only listens still counts, so the server stays awake
     this.back = () => { if (document.hidden || this.over) return; this.tries = 0; if (!this.ws || this.ws.readyState > 1) return this.dial(); if (!this.up) return; const w = this.ws, t = Date.now(); w.send(HI); setTimeout(() => { if (w === this.ws && !this.over && this.heard < t) this.dial(); }, 5000); };      // the phone was put away or has changed network: look at once whether the line still stands
     addEventListener('online', this.back); document.addEventListener('visibilitychange', this.back); this.dial();
@@ -32,13 +32,15 @@ export class Line {
     w.onclose = () => { clearTimeout(late); if (w !== this.ws || this.over) return; this.down(); this.again = setTimeout(() => this.dial(), Math.min(20000, 600 * 2 ** this.tries++) * (.8 + .4 * Math.random())); };
     w.onmessage = e => {
       this.heard = Date.now(); let m; try { m = JSON.parse(e.data); } catch { return; } if (m.u) keep(m.u); const { t } = m;
-      if (t === 'up') { for (const x of m.p || []) this.people.set(x.id, x.s || patch(this.people.get(x.id) || {}, x.d)); for (const x of m.gone || []) this.people.delete(x); this.fire('change'); }
+      if (t === 'up') { for (const x of m.p || []) this.people.set(x.id, x.s || patch(this.people.get(x.id) || {}, x.d)); for (const x of m.gone || []) { this.ghosts.set(x, { s: this.people.get(x), at: Date.now() }); this.people.delete(x); } for (const [id, g] of this.ghosts) if (Date.now() - g.at > 10000) this.ghosts.delete(id); this.fire('change'); }
       else if (t === 'to') this.fire('hear', m.from, m.d); else if (t === 'sfu') { if (m.no) return this.deny(m.n, m.no, m.why); const a = this.asks.get(m.n); if (a) { this.asks.delete(m.n); clearTimeout(a.t); a.ok(m); } }
       else if (t === 'ice') this.iced?.(m.s); else if (t === 'want') { this.wanted = { a: +m.a || 0, v: +m.v || 0 }; this.fire('news'); } else if (t === 'spent') { this.spent = true; this.fire('news'); } else if (t === 'u') { if (m.can) { this.can = +m.can; this.fire('news'); } }
-      else if (t === 'peers') { clearTimeout(late); Object.assign(this, { up: true, tries: 0, can: +m.can || 0, many: !!m.many, video: m.video || null, spent: !!m.spent, key: m.key || '', wanted: { a: 0, v: 0 } }); this.people = new Map((m.peers || []).filter(x => x.id !== this.id).map(x => [x.id, x.s])); if (this.law) this.text({ t: 'rule', ...this.law }); this.push(); this.fire('news', 'in'); this.fire('change'); }
+      else if (t === 'peers') { clearTimeout(late); Object.assign(this, { up: true, tries: 0, can: +m.can || 0, many: !!m.many, video: m.video || null, spent: !!m.spent, key: m.key || '', wanted: { a: 0, v: 0 } }); for (const [id, s] of this.people) this.ghosts.set(id, { s, at: Date.now() }); this.people = new Map((m.peers || []).filter(x => x.id !== this.id).map(x => [x.id, x.s])); if (this.law) this.text({ t: 'rule', ...this.law }); this.push(); this.fire('news', 'in'); this.fire('change'); }
       else if (t === 'full' || t === 'locked' || t === 'out') { this.close(); this.fire('out', t); }
     };
   }
+  /** Somebody's state, also for a few seconds after they have vanished: most of them are back in a moment, and what they send by the video server has never stopped. */
+  who(id) { const s = this.people.get(id), g = s ? null : this.ghosts.get(id); return s || (g && Date.now() - g.at < 10000 ? g.s : undefined); }
   /** My state, as the others see it. null takes a field away. */
   set(p) { for (const k in p) if (p[k] === null || p[k] === undefined) delete this.mine[k]; else this.mine[k] = p[k]; this.q ||= setTimeout(() => { this.q = 0; this.push(); }, 40); }
   push() { if (!this.up) return; const d = diff(this.sent, this.mine); if (d && this.text({ t: 'set', d })) this.sent = JSON.parse(JSON.stringify(this.mine)); }

@@ -48,8 +48,10 @@ const excuse = (e, mic, cam) => {
 };
 
 export function callable() {
-  return !!(window.isSecureContext && navigator.mediaDevices?.getUserMedia && window.RTCPeerConnection);
+  return !!(window.isSecureContext && window.RTCPeerConnection);
 }
+/** Some apps open links in a small browser of their own that has no microphone. There one can still listen. */
+export const canSpeak = () => !!navigator.mediaDevices?.getUserMedia;
 
 /** Showing a screen is for computers: phones do not allow it. */
 export const canShare = () => !!navigator.mediaDevices?.getDisplayMedia && !/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
@@ -77,7 +79,7 @@ export class Call {
   /** In a big class, or when the teacher wants it so, only the teacher and whoever has the floor are heard. */
   get open() { return this.step.heard === 'all' && !this.room.state?.solo; }
   /** The teacher asked for quiet: everybody's microphone goes off once. Each can switch their own on again. */
-  quiet() { const n = this.room.state?.hush || 0; if (n === this.hushed) return; const first = this.hushed === undefined; this.hushed = n; if (first || !n || !this.on || this.room.isHost || !this.want.mic) return; this.want.mic = false; this.told?.('The teacher turned all microphones off'); }
+  quiet() { const n = this.room.state?.hush || 0; if (n === this.hushed) return; const first = this.hushed === undefined; this.hushed = n; if (first || !n || !this.on || this.room.isHost || !this.want.mic) return; this.want.mic = false; this.offAt = Date.now(); this.told?.('The teacher turned all microphones off'); }
 
   sends(kind) {
     if (!this.on) return false; const s = this.step, me = this.onStage(this.room.me);
@@ -93,9 +95,11 @@ export class Call {
     prime(() => this.sound()); this.mine = new MediaStream(); this.want = { mic: false, cam: false }; if (mic || cam) await this.start(mic, cam); if (!this.room.open) { this.drop(); return false; }
     this.on = true; this.since = Date.now(); this.hushed = this.room.state?.hush || 0;
     this.room.wire.media.on((id, stream) => this.arrived(id, stream), (id) => this.departed(id));
-    this.listen(); this.apply(); this.watch = setInterval(() => this.meter(), 250); this.reachOut();
+    this.listen(); this.apply(); this.watch = setInterval(() => this.meter(), 250); this.reachOut(); this.awake(); document.addEventListener('visibilitychange', (this.see = () => { this.awake(); this.soon(); if (!document.hidden) this.unlock(); }));
     return true;
   }
+  /** A phone that goes dark in the middle of a lecture would fall silent. */
+  async awake() { try { if (this.on && !document.hidden && (!this.lamp || this.lamp.released)) this.lamp = await navigator.wakeLock?.request('screen'); if (!this.on) this.lamp?.release(); } catch { /* the battery is low: then the phone decides */ } }
   /** Opens the microphone, the camera, or both with one question. What does not start stays off. */
   async start(mic, cam) {
     const A = { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, V = { width: { ideal: WIDE }, height: { ideal: TALL }, frameRate: { ideal: 24, max: 30 }, facingMode: 'user' }, M = navigator.mediaDevices; this.trouble = ''; let got = null;
@@ -110,7 +114,7 @@ export class Call {
     const audio = what === 'mic', t = audio ? this.track('audio') : this.face || (this.screen ? null : this.track('video'));
     if (!on) { this.want[what] = false; if (!audio && t) { t.stop(); this.mine?.removeTrack(t); this.face = null; } this.offAt = Date.now(); return this.apply(); } // a camera that is off is really off, and its light goes out
     if (t?.readyState === 'live') { this.want[what] = true; return this.apply(); } if (t) this.mine.removeTrack(t); if (this.asking || !this.on) return;
-    this.asking = true; this.start(audio, !audio).then(() => { this.asking = false; if (!this.want[what] && this.on) this.told?.(this.trouble); this.apply(); });
+    this.asking = true; this.start(audio, !audio).then(() => { this.asking = false; if (!this.want[what] && this.on) this.told?.(this.trouble); this.apply(); setTimeout(() => this.on && this.unlock(), 300); }); // an iPhone stops all players when a microphone starts
   }
   set mic(on) { this.turn('mic', !!on); }
   get mic() { return this.want.mic; }
@@ -160,10 +164,10 @@ export class Call {
   reach() {
     const far = this.far; if (!far) return; const now = Date.now(), all = this.step.seen === 'all', open = this.open, lines = new Set(this.room.wire.media.lines), to = [], take = [], dark = document.hidden;
     for (const p of this.here) {
-      const id = p.c.l; if (typeof id !== 'string' || !far.line.people.has(id)) continue; const stage = this.onStage(p.id), d = far.line.people.get(id).d, here = this.straight.has(p.id) && !(Array.isArray(d) && !d.includes(far.line.id)), r = this.rx.get(p.id) || {}, may = stage || open, pic = !!(p.v & (CAM | SCREEN)) && (stage || all) && this.view.ids.has(p.id) && !dark;
+      const id = p.c.l, its = typeof id === 'string' && far.line.who(id); if (!its) continue; const stage = this.onStage(p.id), d = its.d, here = this.straight.has(p.id) && !(Array.isArray(d) && !d.includes(far.line.id)), r = this.rx.get(p.id) || {}, may = stage || open, pic = !!(p.v & (CAM | SCREEN)) && (stage || all) && this.view.ids.has(p.id) && !dark;
       if (!here || !lines.has(p.id) && now - this.met.get(p.id) > SLOW) to.push(id);
       const a = may && (!here || this.missing(p.id + 'a', !!(p.v & MIC), r.a)), v = pic && (!here || this.missing(p.id + 'v', true, r.v)); if (!a && !v) continue;
-      take.push({ id, a, mic: !!(p.v & MIC), v: v && !(p.v & SCREEN) ? (this.view.big || stage ? 2 : 1) : 0, s: v && !!(p.v & SCREEN), first: p.id === this.room.hostId, talk: !!far.line.people.get(id)?.k });
+      take.push({ id, a, mic: !!(p.v & MIC), v: v && !(p.v & SCREEN) ? (this.view.big || stage ? 2 : 1) : 0, s: v && !!(p.v & SCREEN), first: p.id === this.room.hostId, talk: !!its.k });
     }
     const voice = this.sends('audio') ? this.track('audio') : null, pic = this.sends('video');
     far.round({ to, take, voice, rest: this.want.mic ? null : this.track('audio'), camera: pic && !this.screen && this.want.cam ? this.track('video') : null, screen: pic ? this.screen : null, talk: !!this.loud.get(this.room.me) });
@@ -233,7 +237,7 @@ export class Call {
     const floor = this.room.state?.floor, s = this.step, far = this.far, now = Date.now();
     return this.room.players().map((p) => {
       const me = p.id === this.room.me, stage = this.onStage(p.id), l = p.c.l, cam = me ? this.want.cam : !!(p.v & CAM), mic = me ? this.want.mic : !!(p.v & MIC), here = me ? this.live : !!(p.v & IN), screen = me ? !!this.screen : !!(p.v & SCREEN);
-      const other = me ? null : far?.picture(l, screen ? 's' : 'v'), mine = this.others.get(p.id), fresh = now - (this.rx.get(p.id)?.v || 0) < 6000 || mine?.getVideoTracks()[0]?.muted === false && !other, still = me || other || fresh ? null : far?.still(l) || null;
+      const other = me ? null : far?.picture(l, screen ? 's' : 'v'), mine = this.others.get(p.id), seen = this.rx.get(p.id)?.v, fresh = now - (seen || 0) < 6000 || !seen && !other && this.straight.has(p.id) && mine?.getVideoTracks()[0]?.muted === false, still = me || other || fresh ? null : far?.still(l) || null;
       return {
         ...p, me, floor: p.id === floor, stage, here, cam, mic, screen,
         shown: (cam || screen) && here && (me || stage || s.seen === 'all'),
@@ -248,7 +252,7 @@ export class Call {
 
   drop() { this.face?.stop(); this.face = this.screen = null; this.mine?.getTracks().forEach((t) => t.stop()); this.mine = null; this.want = { mic: false, cam: false }; }
   leave() {
-    if (!this.on) return; this.on = false; clearInterval(this.watch); clearTimeout(this.q); this.q = 0;
+    if (!this.on) return; this.on = false; clearInterval(this.watch); clearTimeout(this.q); this.q = 0; document.removeEventListener('visibilitychange', this.see); this.lamp?.release?.().catch(() => {}); this.lamp = null;
     try { this.room.wire.media.send(null); this.room.wire.media.on(null, null); this.room.wire.media.keep(null); } catch { /* the room may already be shut */ }
     this.far?.end(); this.line?.close(); this.far = this.line = null; if (this.room.open) this.room.join({ l: null });
     this.drop(); this.others.clear(); this.play(); for (const m of [this.loud, this.met, this.rx, this.sentTo, this.sentFrom, this.due]) m.clear(); this.straight.clear(); this.blocked = false;
