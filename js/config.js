@@ -3,6 +3,7 @@ export const SITE = {
   name: 'Metabolis',
   tagline: 'Medical biochemistry you can walk around in',
   repo: 'https://github.com/Elighty01/metabolis', // used for the "ask a question" links and the credits. Leave empty for none
+  home: 'https://elighty01.github.io/metabolis/', // where the public site lives. A challenge sent from inside Claude leads there
 };
 export const XP = { lesson: 40, question: 5, quizPass: 60, quizPerfect: 40, card: 2, game: 25, win: 25, lab: 5 };
 export const RANKS = [
