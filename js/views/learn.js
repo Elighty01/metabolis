@@ -1,5 +1,5 @@
 // Home, module page and quiz.
-import { h, icon, chem, shuffle, rng, fill } from '../lib/dom.js';
+import { h, icon, chem, shuffle, rng, fill, plural } from '../lib/dom.js';
 import { anatomy, index, module, moduleQuestions, pathways, lesson, molecules, molNames } from '../lib/content.js';
 import { markdown } from '../lib/md.js';
 import { store, rank, moduleDone, streakNow, today } from '../lib/store.js';
@@ -9,6 +9,7 @@ import { questionCard } from './question.js';
 import { Stage, webgl } from '../three/engine.js';
 import { GAMES } from '../games/list.js';
 import { lessonLinks } from './body.js';
+import { know } from '../lib/know.js';
 
 const slide = (m) => { const d = moduleDone(m); return h('a.slide', { href: '#m-' + m.id }, h('div.lbl', h('h3', m.title), h('div.dots', m.lessons.map((_, i) => h('i' + (store.s.lessons[`${m.id}/${i + 1}`] ? '.on' : ''))), h('span', { style: { 'margin-left': '4px' } }, store.s.quiz[m.id]?.best >= 70 ? 'Passed' : `${d} of ${m.lessons.length}`))), h('div.spec', h('img', { src: `assets/img/${m.id}.webp`, alt: '', loading: 'lazy', width: 900, height: 600 }))); };
 export function nextLesson() { const last = index.lessons.find((l) => l.key === store.s.last); if (last && !store.s.lessons[last.key]) return last; const from = last ? index.lessons.indexOf(last) + 1 : 0; return index.lessons.slice(from).find((l) => !store.s.lessons[l.key]) || index.lessons.find((l) => !store.s.lessons[l.key]) || index.lessons[0]; }
@@ -34,7 +35,7 @@ export async function moduleView([id]) {
   const m = module(id); if (!m) throw new Error('No such module'); const best = store.s.quiz[id]?.best;
   const el = h('div', { 'data-c': m.course.color }, h('header.mhead', h('a.ib', { href: '#home', 'aria-label': 'Back to all courses' }, icon('back')), h('img', { src: `assets/img/${id}.webp`, alt: '' }), h('div.wrap.narrow.t', h('h1', m.title), h('p', { html: chem(m.summary) }))),
     h('div.wrap.narrow', { style: { 'padding-top': '10px' } }, h('ol.steps', m.lessons.map((l) => h('li', h('a' + (store.s.lessons[l.key] ? '.done' : ''), { href: `#l-${id}-${l.n}` }, h('span.n', store.s.lessons[l.key] ? icon('check') : l.n), h('div', h('h3', l.title), h('p', { html: `${chem(l.summary)} ${l.minutes} min.` })), icon('next', 20)))), h('li', h('a' + (best >= 70 ? '.done' : ''), { href: `#quiz-${id}` }, h('span.n', icon(best >= 70 ? 'check' : 'steth')), h('div', h('h3', 'Module quiz'), h('p', best != null ? `Best score ${best}%. Pass mark 70%.` : 'Ten questions, half of them patients. Pass mark 70%.')), icon('next', 20)))),
-      h('div.row', { style: { margin: '24px 0' } }, h('a.btn', { href: `#sheet-${id}` }, icon('star', 20), 'The module on one page'), h('a.btn', { href: `#game-rounds-${id}` }, icon('people'), 'Quiz a friend on this'))));
+      h('div.row', { style: { margin: '24px 0' } }, h('a.btn', { href: `#sheet-${id}` }, icon('star', 20), 'The module on one page'), h('a.btn', { href: `#game-rounds-${id}` }, icon('people'), 'Quiz a friend on this'), know(m).level ? h('a.btn', { href: `#weak-${id}` }, icon('bolt', 20), know(m).miss ? `Practise ${plural(know(m).miss, 'weak spot')}` : 'Practise where it is weakest') : null)));
   return { el, title: m.title, tab: 'home' };
 }
 

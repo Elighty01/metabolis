@@ -1,6 +1,8 @@
-// Under every lesson: a tutor to ask (Claude, when the page runs inside Claude) and a question board for the class.
-import { h, icon, toast, fill } from '../lib/dom.js';
+// Under every lesson: a tutor to ask, and a question board for the class. Inside Claude the tutor is Claude. Everywhere else the course
+// itself answers, and a button takes the question to Claude.
+import { h, icon, toast, fill, chem, esc } from '../lib/dom.js';
 import { markdown } from '../lib/md.js';
+import { molNames } from '../lib/content.js';
 import { cap, inClaude } from '../lib/caps.js';
 import { SITE } from '../config.js';
 
@@ -24,15 +26,36 @@ const PART = {
 };
 const lessonText = (doc) => doc.nodes.map((n) => PART[n.t]?.(n) || '').filter(Boolean).join('\n\n').replace(/\[\[([a-z0-9]+)(?:\\?\|([^\]]+))?\]\]/g, (_, a, b) => b || a).replace(/\{\{([^}|]+)(?:\|[^}]+)?\}\}/g, '$1').slice(0, 15000);
 
+const LANG = ['Nigerian Pidgin', 'Yoruba', 'Hausa', 'Igbo', 'French', 'Arabic', 'Swahili', 'Spanish', 'Portuguese', 'Hindi'];
+const LK = 'metabolis:lang', mine = () => { try { const l = localStorage.getItem(LK); return LANG.includes(l) ? l : ''; } catch { return ''; } }, inLang = (l) => (l ? ` Please answer in ${l}, and keep the scientific names in English.` : '');
+/** The language for Claude's answers. The course itself stays in English. */
+function langPick(on) { const s = h('select.field', { 'aria-label': 'Language of the answers', onchange: () => { try { localStorage.setItem(LK, s.value); } catch { /* it then counts for this page only */ } on?.(s.value); } }, h('option', { value: '' }, 'Answers in English'), LANG.map((l) => h('option', { value: l, selected: l === mine() }, `Answers in ${l}`))); return s; }
+
+/** What the course says about a question, as part of a talk. */
+async function fromCourse(q, here) {
+  const { answer } = await import('../lib/answer.js'), A = await answer(q, here), out = []; if (A.word) out.push(h('p', h('b', { html: chem(esc(A.word[0])) }), h('span', { html: '. ' + chem(esc(A.word[1])) })));
+  if (A.mol) out.push(h('p', h('b', { html: chem(esc(A.mol.n)) }), h('span', { html: '. ' + chem(esc(A.mol.w)) + ' ' }), h('a', { href: '#mol-' + A.mol.id }, 'See it in 3D')));
+  for (const f of A.from) out.push(h('div.quote', h('div', { html: markdown(f.text, molNames) }), h('p.small', f.l.key === here ? 'From this lesson' : ['From ', h('a', { href: `#l-${f.l.m.id}-${f.l.n}` }, f.l.title)])));
+  return out.length ? out : [h('p', 'The course has nothing on that. Try one or two exact words, such as lactate or porphyria, or take the question to Claude.')];
+}
+/** The tutor without Claude: it looks the question up in all 66 lessons, on this device. */
+function lookUp(L) {
+  const log = h('div.talk', { 'aria-live': 'polite' }), f = h('input.field', { type: 'text', maxLength: 300, autocomplete: 'off', placeholder: 'Such as: why does lactate rise in shock?', 'aria-label': 'Ask the course', oninput: () => links() }), say = langPick(() => links()), go = h('div.seg'), last = () => f.value.trim() || asked; let asked = '', busy = false;
+  const to = (p) => `https://claude.ai/new?q=${encodeURIComponent(`I am studying medical biochemistry. My lesson is "${L.title}": ${L.summary} ${p}${inLang(say.value)}`.slice(0, 1700))}`, a = (t, p, own) => h('a.btn.sm' + (own ? '.go' : ''), { href: to(p), target: '_blank', rel: 'noopener' }, t), links = () => fill(go, last() ? a('Ask Claude this question', last(), 1) : null, ASK.map(([t, p]) => a(t, p)));
+  const send = async (e) => { e.preventDefault(); const q = f.value.trim(); if (!q || busy) return; busy = true; f.value = ''; asked = q; const out = h('div.msg.them', h('span.muted', 'Looking through the course')); log.append(h('div.msg.me', q), out); try { fill(out, ...(await fromCourse(q, L.key))); } catch { fill(out, h('span.muted', 'The course could not be read. Check your connection, then ask again.')); } busy = false; links(); out.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+  links(); return h('div.in', h('p.muted.small', { style: { margin: '0 0 4px' } }, 'Ask in your own words. The answer comes from the lessons of this course.'), log, h('form.row.asks', { onsubmit: send }, f, h('button.btn.go', { type: 'submit', 'aria-label': 'Ask' }, icon('next'))),
+    h('div.toclaude', h('h4', 'Talk it through with Claude'), h('p.muted.small', { style: { margin: '3px 0 10px' } }, 'This opens claude.ai, where you sign in with your own account. Claude can be wrong, so check what matters.'), say, go));
+}
+
 /** A small chat with Claude. `system` is sent with the first message. */
-export function chat(system, prompts, { hint = 'Ask anything about this lesson' } = {}) {
+export function chat(system, prompts, { hint = 'Ask anything about this lesson', here, lang } = {}) {
   const log = h('div.talk', { 'aria-live': 'polite' }), f = h('textarea.field', { rows: 1, 'aria-label': hint, placeholder: hint, maxLength: 1200, onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(f.value); } }, oninput: () => { f.style.height = 'auto'; f.style.height = Math.min(160, f.scrollHeight + 3) + 'px'; } });
   const b = h('button.btn.go', { type: 'button', 'aria-label': 'Send', onclick: () => (stop ? stop.abort() : send(f.value)) }, icon('next')), hist = []; let stop = null;
   const chips = h('div.seg', prompts.map(([t, p]) => h('button', { type: 'button', onclick: () => send(p, t) }, t)));
   async function send(text, shown) {
-    text = text.trim(); if (!text || stop) return; const say = await cap('sample');
-    if (!say) { log.append(h('div.msg.them', 'The tutor is not available here. Open this page in Claude, signed in, to use it.')); return; }
-    f.value = ''; f.style.height = ''; hist.push({ role: 'user', content: hist.length ? text : `${system}\n\nSTUDENT: ${text}` }); log.append(h('div.msg.me', shown || text)); const out = h('div.msg.them', h('span.muted', 'Thinking')); log.append(out); out.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    text = text.trim(); if (!text || stop) return; const typed = text; const say = await cap('sample');
+    if (!say) { f.value = ''; const out = h('div.msg.them', h('span.muted', 'Looking through the course')); log.append(h('div.msg.me', shown || text), out); fill(out, ...(await fromCourse(text, here).catch(() => [h('p', 'The tutor is not available here. Open this page in Claude, signed in, to use it.')]))); return; }
+    text += inLang(lang?.value); f.value = ''; f.style.height = ''; hist.push({ role: 'user', content: hist.length ? text : `${system}\n\nSTUDENT: ${text}` }); log.append(h('div.msg.me', shown || typed)); const out = h('div.msg.them', h('span.muted', 'Thinking')); log.append(out); out.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     stop = new AbortController(); fill(b, icon('stop')); b.setAttribute('aria-label', 'Stop');
     try { const r = await say(hist.slice(-14).map((m, i, a) => (i === 0 && a.length < hist.length ? { role: 'user', content: `${system}\n\nSTUDENT: ${m.role === 'user' ? m.content : '(earlier talk left out)'}` } : m)), { signal: stop.signal, cache: false, onText: ({ text: t }) => { if (t && t !== 'Thinking...') out.innerHTML = markdown(t); } }); out.innerHTML = markdown(r.text); hist.push({ role: 'assistant', content: r.text }); }
     catch (e) { hist.pop(); if (e?.text) { out.innerHTML = markdown(e.text); } else fill(out, h('span.muted', stop.signal.aborted ? 'Stopped.' : e?.code === 'rate_limited' ? 'The tutor needs a short break. Try again in a minute.' : e?.code === 'not_granted' ? 'The tutor is switched off for this page. You can allow it when Claude asks.' : 'The answer did not arrive. Try again.')); }
@@ -42,9 +65,9 @@ export function chat(system, prompts, { hint = 'Ask anything about this lesson' 
 }
 
 export function lessonExtras(L, doc) {
-  const box = h('div'), text = lessonText(doc);
-  box.append(h('section.lab-w.tutor', h('header', icon('spark', 22), h('h3', 'Ask the tutor')), inClaude ? h('div.in', h('p.muted.small', { style: { margin: '0 0 4px' } }, 'Claude has read this lesson with you. It can be wrong, so check what matters.'), chat(RULES(L.title, text), ASK).el)
-    : h('div.in', h('p', 'The tutor is Claude. It is built in when you open this course inside Claude. From here you can start a chat with a ready question.'), h('div.seg', { style: { 'margin-bottom': '12px' } }, ASK.map(([t, p]) => h('a.btn.sm', { href: `https://claude.ai/new?q=${encodeURIComponent(`I am studying medical biochemistry. My lesson is "${L.title}": ${L.summary} ${p}`)}`, target: '_blank', rel: 'noopener' }, t))))));
+  const box = h('div'), text = lessonText(doc), lang = inClaude ? langPick() : null;
+  box.append(h('section.lab-w.tutor', h('header', icon('spark', 22), h('h3', 'Ask the tutor')), inClaude ? h('div.in', h('p.muted.small', { style: { margin: '0 0 4px' } }, 'Claude has read this lesson with you. It can be wrong, so check what matters.'), lang, chat(RULES(L.title, text), ASK, { here: L.key, lang }).el)
+    : lookUp(L)));
   if (inClaude) box.append(board(L)); else if (SITE.repo) box.append(h('p', h('a', { href: `${SITE.repo}/issues/new?title=${encodeURIComponent('Question: ' + L.title)}`, target: '_blank', rel: 'noopener' }, 'Ask a question on GitHub')));
   return box;
 }
