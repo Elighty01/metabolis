@@ -117,7 +117,7 @@ export class Stage {
     this.t += dt;
     for (const w of [...this.tweens]) { w.t += dt; const k = clamp(w.t / w.d, 0, 1); w.f(w.e(k)); if (k >= 1) { this.tweens.delete(w); w.done?.(); } }
     if (this.spin && !this.held && !reduced() && this.t - (this.idle ?? -9) > 1.2) { const o = this.cam.position.clone().sub(this.ctl.target); o.applyAxisAngle(V(0, 1, 0), dt * this.spin); this.cam.position.copy(this.ctl.target).add(o); }
-    this.act?.tick?.(this.t, dt); this.ctl.update(); this.place(); this.r.render(this.scene, this.cam);
+    this.act?.tick?.(this.t, dt); this.ctl.update(); this.place(); this.r.render(this.scene, this.cam); this.after?.();
   }
   tween(d, f, { e = ease, done } = {}) { if (d <= 0) { f(1); done?.(); return null; } const w = { t: 0, d, f, e, done }; this.tweens.add(w); f(0); return w; }
   stop(w) { this.tweens.delete(w); }

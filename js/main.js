@@ -12,6 +12,8 @@ const ROUTES = {
   home: [learn, 'homeView'], m: [learn, 'moduleView'], quiz: [learn, 'quizView'], sheet: [learn, 'sheetView'], daily: [learn, 'dailyView'], l: [() => import('./views/lesson.js'), 'lessonView'],
   lab: [lib, 'labView'], mol: [lib, 'molView'], path: [lib, 'pathView'], play: [play, 'playView'], game: [play, 'gameView'], room: [play, 'roomView'], board: [() => import('./views/board.js'), 'boardView'],
   review: [() => import('./views/review.js'), 'reviewView'], me: [me, 'meView'], about: [me, 'aboutView'], body: [() => import('./views/body.js'), 'bodyView'], words: [() => import('./views/words.js'), 'wordsView'],
+  stories: [() => import('./views/tales.js'), 'storiesView'], worked: [() => import('./views/tales.js'), 'workedView'],
+  vs: [play, 'vsView'], face: [() => import('./views/face.js'), 'faceView'], know: [() => import('./views/know.js'), 'knowView'], weak: [() => import('./views/know.js'), 'weakView'],
 };
 const app = $('#app'), scrolls = new Map(), trail = [];
 let view = null, token = 0, cur = null;

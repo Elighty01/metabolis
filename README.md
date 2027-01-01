@@ -4,13 +4,15 @@ Medical biochemistry you can walk around in. A free, static website for medical 
 
 - **Real in 3D.** The body comes from the scans of one real man, with what was missing added by hand: skin, muscles, bones, organs, vessels and nerves, about a thousand parts that can be peeled off, sliced and tapped. Nine tissues show the scale between an organ and a molecule, among them a kidney filter, a gut villus, a liver lobule and a synapse. Fourteen proteins come from their measured structures. 186 molecules stand at their natural shape. Everything can be turned and zoomed, and it moves along with the lesson as you scroll.
 - **A full course.** Six courses, 23 modules, 66 lessons, 351 questions, 19 pathways, 12 simulators and 14 patients. Every module ends with a quiz and has a one-page summary.
-- **Easy to follow.** Every lesson opens with the idea in plain words, and has illustrations, a worked example that is solved step by step, and a true story with a link to its source. 73 hard words explain themselves when tapped.
-- **Together.** Open a room, share the code, and look at one model together, point at it, vote and chat. 
-- **Seven games that teach.** Glucose Keeper, Copy the Gene, Pathway Builder, Find It First, Acid or Base?, Ward Round and Live Quiz. The first round of each shows how it works, every answer is explained, and each gives up to 1000 points. They work alone or in a room, which keeps the score. One round a day is the same for everybody.
+- **Easy to follow.** Every lesson opens with the idea in plain words, and has illustrations, a worked example that is solved step by step, and a true story with a link to its source. 73 hard words explain themselves when tapped. The Lab lists all stories and all worked examples.
+- **A tutor under every lesson.** It answers from the course itself, on the device and without a connection. One tap takes the question to Claude, in English or in ten other languages, among them Nigerian Pidgin, Yoruba, Hausa and Igbo. Inside Claude the tutor is Claude.
+- **Together.** Open a room, share the code, and look at one model together, point at it, draw on it, talk, see one another and chat.
+- **For teachers.** Turn the pages of a lesson for everybody. Ask the class a question of your own or from the course, and see the answers arrive. See who follows and who is lost. Call for quiet, give somebody the floor, show your screen, close the door, show somebody out, hang up a link to Zoom or Google Meet, show the podium, and save the class list for a spreadsheet.
+- **Seven games that teach.** Glucose Keeper, Copy the Gene, Pathway Builder, Find It First, Acid or Base?, Ward Round and Live Quiz. The first round of each shows how it works, every answer is explained, and each gives up to 1000 points. They work alone or in a room, which keeps the score. One round a day is the same for everybody. A link challenges a friend to the very round you have just played, and Face-off is for two people over one phone.
 - **Leaderboards.** This week, all time, today, and one for each game. A class or a group of friends can have its own board, seen only by people with its code. Nobody is on a board before they agree.
-- **It sticks.** Missed questions, enzymes and molecules come back as review cards just before they would be forgotten. There are points, ranks, streaks, badges, a daily five and a certificate for each course.
-- **For every phone.** Mobile first, light and dark, larger text, read aloud, a lighter 3D setting, and a mode with pictures instead of 3D. It can be installed, and the Me page can keep the whole course on the device (21 MB, or 14 MB of mobile data).
-- **No server, no sign-up.** Progress stays in the learner's browser. Only the name, the cell and the points of people who join a leaderboard leave it.
+- **It sticks.** Missed questions, enzymes and molecules come back as review cards just before they would be forgotten. *What you know* shows all 23 modules as a honeycomb that fills with colour, and practises the weak spots first. Every lesson has room for your own notes. There are points, ranks, streaks, badges, a daily five and a certificate for each course.
+- **For every phone.** Mobile first, light and dark, larger text, read aloud at your speed, a lighter 3D setting, and a mode with pictures instead of 3D. It can be installed, and the Me page can keep the whole course on the device (21 MB, or 14 MB of mobile data).
+- **No server, no sign-up.** Progress stays in the learner's browser. A backup takes it to another phone. Only the name, the cell and the points of people who join a leaderboard leave it.
 
 It is for learning. It does not diagnose or treat anyone.
 
@@ -40,9 +42,15 @@ The front page loads about 2 MB of data, a lesson often less than one. Models lo
 | Inside Claude, as a shared page | Through Claude's own live rooms, for signed-in people the page was shared with. The AI tutor and the class question board work here too. |
 | Neither is possible | Between tabs of the same browser |
 
+If something does not work on somebody's phone, let them open `check.html` (Me > Check this phone). It tests 3D, downloads, offline use, rooms, calls and the voice, and says in plain words what is wrong.
+
 The relays are listed in `RELAYS` in `js/config.js`. Volunteers run them, and they come and go. The list has twelve, and a room needs only one. Playing this way uses less than half a megabyte a minute. If rooms stop connecting one day, run `node tools/relays.mjs` to see which ones still answer, and replace the others.
 
 Whoever opens the room leads it. If they leave, the next person takes over with nothing lost. If their phone sleeps or loses its signal, someone stands in after about ten seconds and hands the lead back when they return. A leader can also hand the room to someone else from the list of people.
+
+Somebody who was shown out is recognised by a random mark of their browser, not by their name. This keeps a class tidy. It is not a lock: a person who knows how can clear the mark, so open a new room if it matters.
+
+A class of up to about six can all see and hear one another. In a bigger one only the teacher and whoever has the floor are sent, because every phone sends its own copy to each listener. For a very large class use the link to Zoom or Google Meet beside the room.
 
 ## How the leaderboards work
 
@@ -75,7 +83,8 @@ The name, the points and the ranks are in `js/config.js`.
 |---|---|
 | `content/` | lessons, quizzes, pathways, patients, the meanings of hard words |
 | `js/three/` | the 3D stage and its scenes |
-| `js/views/` | the pages |
+| `js/lib/` | what the pages share. `store.js` keeps the progress, `know.js` works out what is known, `answer.js` answers from the course, `duel.js` makes the challenge links |
+| `js/views/` | the pages. `teach.js` is what a teacher needs in a room, `ink.js` draws on the model, `call.js` holds the faces |
 | `js/games/` | the games. `shell.js` is the frame around all of them, `list.js` their names and levels, `sugar.js` the blood behind Glucose Keeper |
 | `js/net/` | rooms and leaderboards. `room.js` is what a room does, `board.js` is how people are connected outside Claude, `scores.js` keeps the leaderboards |
 | `assets/` | models, pictures, molecule coordinates |

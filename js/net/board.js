@@ -13,11 +13,11 @@
 import { schnorr } from '../../vendor/noble/secp256k1.js';
 import { RELAYS, APP_ID } from '../config.js';
 
-const KEYS = ['n', 'a', 'h', 'H', 'S', 'P', 'o', 'v']; // all that a person can publish. Nothing else is read
+const KEYS = ['n', 'a', 'h', 'H', 'S', 'P', 'o', 'v', 'c', 'd']; // all that a person can publish. Nothing else is read
 const KIND = 27417, AHEAD = 240; // relays refuse short-lived notes dated a minute ago but accept the near future, so a slow clock does no harm
 const START = 6, ENOUGH = 4, COPIES = 2; // boards to open at first, boards to keep open, and boards to use for an ordinary note
 const CROWD = 60, LINES = 10; // the most people in a room, and the most others with whom direct lines are tried
-const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+export const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
 
 const enc = new TextEncoder(), dec = new TextDecoder(), hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 const pack = (b) => { let s = ''; for (let i = 0; i < b.length; i += 4096) s += String.fromCharCode(...b.subarray(i, i + 4096)); return btoa(s); };
@@ -128,7 +128,7 @@ export async function boardWire(code) {
   function line(p, name) {
     hang(p); const pc = p.pc = new RTCPeerConnection({ iceServers: ICE }); p.name = name;
     p.inbound = new MediaStream(); // one lasting stream per person, so a second track never restarts their picture
-    pc.ontrack = (e) => { if (p.pc !== pc) return; try { p.inbound.addTrack(e.track); } catch { /* already on it */ } e.track.addEventListener('ended', () => { try { p.inbound.removeTrack(e.track); } catch { /* already off */ } heard?.(p.id, p.inbound); }); heard?.(p.id, p.inbound, e.track); };
+    pc.ontrack = (e) => { if (p.pc !== pc) return; for (const old of p.inbound.getTracks()) if (old.kind === e.track.kind && old !== e.track) p.inbound.removeTrack(old); /* one picture and one voice per person */ try { p.inbound.addTrack(e.track); } catch { /* already on it */ } e.track.addEventListener('ended', () => { try { p.inbound.removeTrack(e.track); } catch { /* already off */ } heard?.(p.id, p.inbound); }); heard?.(p.id, p.inbound, e.track); };
     pc.onnegotiationneeded = () => { if (p.pc === pc) reoffer(p); };
     pc.onconnectionstatechange = () => { const s = pc.connectionState; if (p.pc !== pc) return; if (s === 'failed' || s === 'closed') lost(p); else if (s === 'disconnected') setTimeout(() => { if (p.pc === pc && pc.connectionState !== 'connected') lost(p); }, 5000); }; return pc;
   }
@@ -161,7 +161,7 @@ export async function boardWire(code) {
   async function dress(p) {
     const pc = p.pc; if (!pc || pc.signalingState === 'closed') return;
     const want = (out?.stream && (!out.to || out.to(p.id)) ? out.stream.getTracks() : []).filter((t) => t.readyState === 'live' && !out.hold?.(t.kind, p.id));
-    for (const s of pc.getSenders()) if (s.track && !want.includes(s.track)) { try { pc.removeTrack(s); } catch { /* the line is on its way out */ } }
+    for (const s of pc.getSenders()) if (s.track && !want.includes(s.track)) { const swap = want.find((t) => t.kind === s.track.kind && !pc.getSenders().some((x) => x.track === t)); try { swap ? await s.replaceTrack(swap) : pc.removeTrack(s); } catch { /* the line is on its way out */ } } // camera and screen change places without a new offer
     for (const t of want) if (!pc.getSenders().some((s) => s.track === t)) { try { pc.addTrack(t, out.stream); } catch { /* the line is on its way out */ } }
     for (const s of pc.getSenders()) { const w = s.track && out?.size?.(s.track.kind); if (!w) continue;
       try { const pr = s.getParameters(); pr.encodings = pr.encodings?.length ? pr.encodings : [{}]; const e = pr.encodings[0];

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Check this phone, Metabolis</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#043133">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/app.css">
+<style>
+main{padding:26px 18px 50px;max-width:640px;margin:auto}ol{list-style:none;margin:20px 0;padding:0}li{position:relative;padding:14px 0 14px 34px;border-bottom:1px solid var(--rule)}li::before{content:'';position:absolute;left:4px;top:20px;width:14px;height:14px;border-radius:50%;background:#ffc23d}li.good::before{background:var(--ok)}li.bad::before{background:var(--bad)}li b{display:block;font:700 19px/1.25 var(--disp)}li p{margin:2px 0 0;color:var(--ink2);line-height:1.45}li.bad p{color:var(--bad)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Check this phone</h1>
+  <p id="lead" style="margin-top:10px">Six quick tests of what Metabolis needs. If a line turns red, send a screenshot of this page to your tutor.</p>
+  <ol id="list" aria-live="polite"></ol>
+  <a class="btn go big" href="./">Open Metabolis</a>
+  <p class="small muted" id="ua" style="margin-top:20px;overflow-wrap:anywhere"></p>
+</main>
+<script type="module">
+// Each test runs the app's own code, so a green line here means that this part works in the app as well.
+const $ = (id) => document.getElementById(id), sec = (ms) => `${(ms / 1000).toFixed(ms < 950 ? 2 : 1)} seconds`, pause = (ms) => new Promise((r) => setTimeout(r, ms)), no = (told) => Object.assign(new Error(told), { told }), soft = (t) => ({ soft: t });
+let bad = 0, half = 0, left = 6; $('ua').textContent = navigator.userAgent;
+/** One line of the list. test returns what to say. soft(...) is a yellow line: no fault of the phone. */
+function row(title, first, test) {
+  const li = document.createElement('li'), b = document.createElement('b'), p = document.createElement('p'); b.textContent = title; p.textContent = first; li.append(b, p); $('list').append(li);
+  const end = (cls, t) => { li.className = cls; p.textContent = t; if (cls === 'bad') bad++; if (!cls) half++; if (!--left) $('lead').textContent = bad ? 'Something needs attention. Send a screenshot of this page to your tutor.' : half ? 'Metabolis works on this phone. A yellow line is about the network or the browser, and everything else still works.' : 'Everything Metabolis needs works on this phone.'; };
+  return test((t) => { p.textContent = t; }).then((t) => end(t.soft ? '' : 'good', t.soft || t), (e) => end('bad', e?.told || `Something went wrong: ${e?.message || e}`));
+}
+row('3D drawing', 'Looking', async () => {
+  const gl = document.createElement('canvas').getContext('webgl2'); if (!gl) throw no('This browser cannot draw in 3D. Update it, or try Chrome or Safari. Until then the app shows pictures instead.');
+  const x = gl.getExtension('WEBGL_debug_renderer_info'); $('ua').textContent += `, ${String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).slice(0, 80)}`; gl.getExtension('WEBGL_lose_context')?.loseContext(); return 'Works.';
+});
+row('Lessons and 3D models', 'Downloading a sample', async () => {
+  const t = performance.now(), { boot, lesson, molecules } = await import('./js/lib/content.js'); await boot(); const [L, M] = await Promise.all([lesson('haemoglobin/1'), molecules()]); if (!L.nodes.length || M.size < 100) throw no('The lessons did not arrive. Reload this page to try again.');
+  const { loadRaw } = await import('./js/three/engine.js'), g = await loadRaw('hb'); let n = 0; g.traverse((o) => { if (o.isMesh) n++; }); if (!n) throw no('A 3D model arrived damaged. Reload this page to try again.'); return `Work. A lesson and a 3D model arrived whole after ${sec(performance.now() - t)}.`;
+});
+row('Use without internet', 'Looking', async (say) => {
+  if (!isSecureContext || !navigator.serviceWorker) throw no('This browser cannot keep the app for later. Everything else can still work. Open the link in Chrome or Safari, not inside another app.');
+  if (!(await navigator.serviceWorker.getRegistration())) return soft('Nothing is kept yet. Open Metabolis once. Then you can keep the whole course on the Me page.');
+  say('Counting'); const names = (await caches.keys()).filter((k) => k.startsWith('metabolis-')); let n = 0, all = false; for (const k of names) { const c = await caches.open(k); n += (await c.keys()).length; all ||= !!(await c.match('kept')); } return all ? `Works. The whole course is on this phone, in ${n} files.` : `Works. ${n} files are kept on this phone so far. You can keep the whole course on the Me page.`;
+});
+const live = row('Live rooms', 'Calling the noticeboards', async (say) => {
+  const { joinRoom, newCode } = await import('./js/net/room.js'), code = newCode(), t = performance.now(), late = pause(25000).then(() => null); let a, b;
+  a = await Promise.race([joinRoom(code, { create: true }), late]); if (!a || a.kind === 'device') { a?.leave(); return soft('The public noticeboards that carry the rooms cannot be reached from this network. Lessons and games still work. Try another network, such as Wi-Fi.'); }
+  say('A room is open. Joining it from this same phone'); b = await Promise.race([joinRoom(code), late]); if (!b) { a.leave(); return soft('A room opened, but nobody could join it. Try another network, such as Wi-Fi.'); }
+  const up = performance.now() - t, got = []; let wake; a.on('ping', (d) => a.send('pong', d)); b.on('pong', (d, from) => from !== b.me && wake?.(d)); for (let n = 1; n < 6; n++) { const s = performance.now(), back = new Promise((r) => { wake = (d) => d === n && r(1); }); b.send('ping', n); if (!(await Promise.race([back, pause(7000).then(() => 0)]))) break; got.push((performance.now() - s) / 2); await pause(200); }
+  const straight = Object.values(b.wire.paths || {}).includes('direct'); b.leave(); a.leave(); if (got.length < 3) return soft('A room opened, but messages did not come back. Try another network, such as Wi-Fi.');
+  return `Work. A room was open and joined after ${sec(up)}. What the tutor does arrives about ${sec(got.sort((x, y) => x - y)[got.length >> 1])} later${straight ? ', straight from phone to phone' : ''}.`;
+});
+row('Voice and video', 'Waiting for the test above', async (say) => {
+  await live; if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) throw no('This browser cannot make calls. Open the link in Chrome or Safari, not inside another app. You can still follow a class and write in the chat.');
+  say('Looking for the way out of this network'); const { ICE } = await import('./js/net/board.js'), pc = new RTCPeerConnection({ iceServers: ICE }), seen = []; pc.onicecandidate = (e) => e.candidate && seen.push(e.candidate); pc.createDataChannel('x'); await pc.setLocalDescription(await pc.createOffer()); await Promise.race([new Promise((r) => { pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && r(); }), pause(9000)]); pc.close();
+  // Seen from outside, a phone has a door. The same door for everybody: others find it. A new door for each: only some will
+  const out = seen.filter((c) => c.type === 'srflx'), doors = new Set(out.map((c) => c.port)).size; if (!out.length) return soft('This network refuses direct calls. Try Wi-Fi. Everything else in a room still works.');
+  return doors > 1 ? soft('Work with most people. This network is strict, so a call to somebody on another strict network can fail.') : 'Work. This network allows direct calls.';
+});
+row('Reading aloud', 'Looking for a voice', async () => {
+  const s = window.speechSynthesis; if (!s) return soft('This browser has no voice of its own, so lessons cannot be read aloud here.'); let l = s.getVoices(); for (let n = 0; !l.length && n < 20; n++) { await pause(150); l = s.getVoices(); }
+  return l.some((v) => /^en/i.test(v.lang)) ? 'Works.' : soft('No English voice was found. On Android, look for “Text-to-speech” in the settings of the phone and add English.');
+});
+</script>
+</body>
+</html>

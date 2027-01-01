@@ -35,8 +35,11 @@ export function mount(host, room, o, api) {
     const parts = String(k).split('/'); const meta = index.lessons.find((l) => l.key === k); if (!meta) return;
     try { view = await lessonView([parts[0], +parts[1]]); } catch { fill(stage, h('p.wrap', 'That lesson did not load.')); return; }
     if (dead || key !== k) { view?.destroy?.(); view = null; return; }
-    stage.append(view.el); view.mount?.(); apply(true);
+    view.el.querySelector('.lbar a.ib')?.remove(); stage.append(view.el); view.mount?.(); apply(true); // the arrow back to the module would lead out of the room
   }
+  /** Links inside the lesson must not lead out of the class: the teacher turns to the next lesson for everybody, anything else opens beside the room. */
+  const onLink = (e) => { const a = e.target.closest('a[href^="#"]'); if (!a) return; e.preventDefault(); const to = a.getAttribute('href').slice(1).split('-'); if (to[0] === 'l' && room.isHost) return put({ k: `${to[1]}/${to[2]}`, y: 0, at: Date.now() }); if (to[0] === 'l') return toast('The teacher turns the pages here'); window.open(a.href, '_blank', 'noopener'); };
+  stage.addEventListener('click', onLink);
 
   /** Follow the teacher's place on the page, unless this person has scrolled away on their own. */
   function apply(jump) {
@@ -54,8 +57,7 @@ export function mount(host, room, o, api) {
   host.addEventListener('scroll', onScroll, { passive: true });
 
   const paint = () => {
-    fill(head, room.isHost ? h('button.btn.sm', { type: 'button', onclick: choose }, icon('book', 16), g().k ? 'Change the lesson' : 'Choose a lesson') : h('span.lecwho', icon('crown', 15), `${room.player(room.hostId)?.n || 'The teacher'} is leading`), h('span.grow'), backB,
-      h('button.btn.sm.plain', { type: 'button', onclick: () => api.exit() }, 'Leave'));
+    fill(head, room.isHost ? h('button.btn.sm', { type: 'button', onclick: choose }, icon('book', 16), g().k ? 'Change the lesson' : 'Choose a lesson') : h('span.lecwho', icon('crown', 15), `${room.player(room.hostId)?.n || 'The teacher'} is leading`), h('span.grow'), backB);
   };
   const offState = room.onState(() => { draw(); apply(false); paint(); }), offPeers = room.onPeers(paint);
   paint(); draw();

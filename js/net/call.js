@@ -21,7 +21,7 @@ export const STEPS = [
   { upto: Infinity, seen: 'stage', heard: 'stage', wide: 192, rate: 110000, say: 'A big class. Raise your hand to be seen and heard' },
 ];
 export const stepFor = (n) => STEPS.find((s) => n <= s.upto) || STEPS[STEPS.length - 1];
-export const IN = 1, MIC = 2, CAM = 4; // what the one little number in a person's presence means
+export const IN = 1, MIC = 2, CAM = 4, SCREEN = 8; // what the one little number in a person's presence means
 
 const WIDE = 640, TALL = 480;
 /** Why the camera or microphone could not be opened, in words a student can act on. */
@@ -37,13 +37,18 @@ export function callable() {
   return !!(window.isSecureContext && navigator.mediaDevices?.getUserMedia && window.RTCPeerConnection);
 }
 
+/** Showing a screen is for computers: phones do not allow it. */
+export const canShare = () => !!navigator.mediaDevices?.getDisplayMedia && !/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+
 export class Call {
   constructor(room) {
     this.room = room; this.on = false; this.want = { mic: true, cam: true }; this.mine = null; this.trouble = '';
     this.others = new Map(); // id -> { stream, loud, at }
     this.f = new Set(); this.ears = null; this.watch = 0;
+    this.screen = null; this.face = null; // the screen being shown, and the camera that waits meanwhile
     this.offPeers = room.onPeers?.(() => this.apply());
-    this.offState = room.onState?.(() => this.apply());
+    this.offState = room.onState?.(() => { this.quiet(); this.apply(); });
+    this.offHush = room.on?.('hush', (id, from) => { if (id === room.me && from === room.hostId && this.on && this.want.mic) { this.mic = false; this.told?.('The teacher turned your microphone off'); } });
   }
   onChange(f) { this.f.add(f); return () => this.f.delete(f); }
   tell() { this.f.forEach((g) => { try { g(this); } catch (e) { console.warn(e); } }); }
@@ -52,10 +57,14 @@ export class Call {
   onStage(id) { return id === this.room.hostId || id === this.room.state?.floor; }
   get step() { return stepFor(this.room.players().filter((p) => p.v & IN).length || 1); }
   get live() { return this.on && !!this.mine; }
+  /** In a big class, or when the teacher wants it so, only the teacher and whoever has the floor are heard. */
+  get open() { return this.step.heard === 'all' && !this.room.state?.solo; }
+  /** The teacher asked for quiet: everybody's microphone goes off once. Each can switch their own on again. */
+  quiet() { const n = this.room.state?.hush || 0; if (n === this.hushed) return; const first = this.hushed === undefined; this.hushed = n; if (first || !n || !this.on || this.room.isHost || !this.want.mic) return; this.want.mic = false; this.told?.('The teacher turned all microphones off'); }
 
   sends(kind) {
     if (!this.mine) return false; const s = this.step, me = this.onStage(this.room.me);
-    return kind === 'audio' ? this.want.mic && (me || s.heard === 'all') : this.want.cam && (me || s.seen === 'all');
+    return kind === 'audio' ? this.want.mic && (me || this.open) : (this.want.cam || !!this.screen) && (me || s.seen === 'all');
   }
 
   async join({ mic = true, cam = true } = {}) {
@@ -72,7 +81,7 @@ export class Call {
       else this.trouble = excuse(e);
       if (!this.mine) { this.tell(); return false; }
     }
-    this.on = true;
+    this.on = true; this.hushed = this.room.state?.hush || 0;
     this.room.wire.media.on((id, stream) => this.arrived(id, stream), (id) => this.departed(id));
     this.listen(); this.apply(); this.watch = setInterval(() => this.meter(), 250);
     return true;
@@ -81,16 +90,16 @@ export class Call {
   /** Tell the lines what to carry, and tell the room what this person is doing. */
   apply() {
     if (!this.live) { this.room.setCall?.(0); return; }
-    const s = this.step, scale = Math.max(1, WIDE / s.wide);
+    const s = this.step, scale = Math.max(1, WIDE / s.wide), big = this.screen && { rate: s.upto <= 6 ? 1200000 : s.upto <= 12 ? 700000 : 350000, scale: Math.max(1, (this.screen.getSettings?.().width || 1280) / (s.upto <= 12 ? 1280 : 960)) };
     for (const t of this.mine.getAudioTracks()) t.enabled = this.want.mic;
-    for (const t of this.mine.getVideoTracks()) t.enabled = this.want.cam;
+    for (const t of this.mine.getVideoTracks()) t.enabled = t === this.screen || this.want.cam;
     this.room.wire.media.send({
-      stream: this.mine,
+      stream: this.mine, to: (id) => !this.room.bars?.(id),
       hold: (kind) => !this.sends(kind),
-      size: (kind) => (kind === 'video' ? { rate: s.rate, scale } : { rate: 24000 }),
+      size: (kind) => (kind === 'video' ? big || { rate: s.rate, scale } : { rate: 24000 }),
     });
     this.room.wire.media.keep((id) => this.onStage(id));
-    this.room.setCall?.(IN | (this.want.mic ? MIC : 0) | (this.want.cam ? CAM : 0));
+    this.room.setCall?.(IN | (this.want.mic ? MIC : 0) | (this.want.cam ? CAM : 0) | (this.screen ? SCREEN : 0));
     this.tell();
   }
 
@@ -98,6 +107,13 @@ export class Call {
   get mic() { return this.want.mic; }
   set cam(on) { this.want.cam = !!on; this.apply(); }
   get cam() { return this.want.cam; }
+
+  /** Show this computer's screen in place of the camera, or go back. Gives false when nothing was chosen. */
+  async share() {
+    if (!this.live) return false; if (this.screen) { this.unshare(); return true; } let t; try { t = (await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 6, max: 12 }, width: { max: 1600 } }, audio: false })).getVideoTracks()[0]; } catch { return false; } if (!t || !this.live) { t?.stop(); return false; }
+    try { t.contentHint = 'detail'; } catch { /* only a hint */ } this.screen = t; this.face = this.mine.getVideoTracks()[0] || null; if (this.face) this.mine.removeTrack(this.face); this.mine.addTrack(t); t.addEventListener('ended', () => this.unshare()); this.apply(); return true;
+  }
+  unshare() { const t = this.screen; if (!t) return; this.screen = null; t.stop(); this.mine?.removeTrack(t); if (this.face && this.mine) this.mine.addTrack(this.face); this.face = null; if (this.on) this.apply(); }
 
   arrived(id, stream) { const was = this.others.get(id); if (was) was.stream = stream; else this.others.set(id, { stream, loud: 0, at: Date.now() }); this.listen(); this.tell(); }
   departed(id) { if (this.others.delete(id)) { this.ears?.cut(id); this.tell(); } }
@@ -142,11 +158,11 @@ export class Call {
     const floor = this.room.state?.floor, s = this.step;
     return this.room.players().map((p) => {
       const o = this.others.get(p.id), me = p.id === this.room.me, stage = this.onStage(p.id);
-      const cam = me ? this.want.cam : !!(p.v & CAM), mic = me ? this.want.mic : !!(p.v & MIC), here = me ? this.live : !!(p.v & IN);
+      const cam = me ? this.want.cam : !!(p.v & CAM), mic = me ? this.want.mic : !!(p.v & MIC), here = me ? this.live : !!(p.v & IN), screen = me ? !!this.screen : !!(p.v & SCREEN);
       return {
-        ...p, me, floor: p.id === floor, stage, here, cam, mic,
-        shown: cam && here && (me || stage || s.seen === 'all'),
-        audible: mic && here && (me || stage || s.heard === 'all'),
+        ...p, me, floor: p.id === floor, stage, here, cam, mic, screen,
+        shown: (cam || screen) && here && (me || stage || s.seen === 'all'),
+        audible: mic && here && (me || stage || this.open),
         stream: me ? this.mine : o?.stream || null, loud: !!(me ? this.self?.loud : o?.loud),
       };
     });
@@ -158,10 +174,10 @@ export class Call {
   leave() {
     if (!this.on) return; this.on = false; clearInterval(this.watch);
     try { this.room.wire.media.send(null); this.room.wire.media.on(null, null); this.room.wire.media.keep(null); } catch { /* the room may already be shut */ }
-    this.mine?.getTracks().forEach((t) => t.stop()); this.mine = null; this.others.clear();
+    this.face?.stop(); this.face = this.screen = null; this.mine?.getTracks().forEach((t) => t.stop()); this.mine = null; this.others.clear();
     this.ears?.stop(); this.ears = null; this.self = null; this.room.setCall?.(0); this.tell();
   }
-  close() { this.leave(); this.offPeers?.(); this.offState?.(); this.f.clear(); }
+  close() { this.leave(); this.offPeers?.(); this.offState?.(); this.offHush?.(); this.f.clear(); }
 }
 
 /** One call per room, so that two parts of the page never open the camera twice. */
