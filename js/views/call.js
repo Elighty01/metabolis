@@ -3,39 +3,45 @@
 import { h, icon, fill, toast, sheet } from '../lib/dom.js';
 import { avatar } from '../lib/avatars.js';
 import { sfx } from '../lib/sfx.js';
-import { callFor, callable, canShare, STEPS } from '../net/call.js';
+import { callFor, callable, canShare, stepFor, wakeServer } from '../net/call.js';
 
 const names = (L) => L.map((p) => p.n).join(', ');
+const MANY = 6; // above this many people the wall shows the teacher large, and of the others only as many as fit
+// who comes first on a full wall: a shared screen, the teacher, whoever has the floor, me, raised hands, then the rest
+const rank = (p) => (p.screen && p.shown ? 0 : p.host ? 1 : p.floor ? 2 : p.me ? 3 : p.h ? 4 : p.shown ? 5 : 6);
 
 export function lectureBar(room) {
   const call = callFor(room);
   const strip = h('div.callstrip', { hidden: true }), wall = h('div.cwall'), note = h('p.cnote');
   const big = { id: null, auto: null };
   const tiles = new Map(); // id -> { el, video, stream } kept between paints, so no picture ever restarts
+  if (room.wire?.media && callable()) wakeServer();
   const btn = h('button.ib.plain.callb', { type: 'button', 'aria-label': 'Lecture call', 'aria-pressed': 'false', onclick: () => (call.live ? hang() : ask()) }, icon('cam', 24));
 
   const micB = h('button.cb', { type: 'button', onclick: () => { call.mic = !call.mic; sfx.tap(); } });
   const camB = h('button.cb', { type: 'button', onclick: () => { call.cam = !call.cam; sfx.tap(); } });
   const endB = h('button.cb.end', { type: 'button', 'aria-label': 'Leave the call', onclick: () => hang() }, icon('hangup', 22));
   const scrB = h('button.cb', { type: 'button', hidden: true, onclick: async () => { sfx.tap(); if (!call.screen) toast('Choose what to show'); if (!(await call.share())) toast('No screen was chosen'); } }, icon('screen', 22));
+  const hearB = h('button.btn.go.chear', { type: 'button', hidden: true, onclick: () => call.unlock() }, icon('sound', 20), 'Tap to hear the class'), moreB = h('button.cseat.cmore', { type: 'button', onclick: () => document.querySelector('.faces')?.click() });
   const bar = h('div.cbar', micB, camB, scrB, endB);
   call.told = (t) => toast(t);
-  strip.append(wall, note, bar);
+  strip.append(wall, note, hearB, bar);
 
   /** A seat: one person's picture, or their avatar when there is nothing to show. */
   function seat(p) {
     let t = tiles.get(p.id);
     if (!t) {
-      const video = h('video', { autoplay: true, playsInline: true, muted: p.me });
+      const video = h('video', { autoplay: true, playsInline: true, muted: true }), still = h('img.cstill', { alt: '', hidden: true }); // voices play elsewhere, see call.js
       const face = h('span.cface'), name = h('b'), marks = h('span.cmarks');
-      const el = h('button.cseat', { type: 'button', onclick: () => tap(p) }, video, face, h('span.cname', name, marks));
-      tiles.set(p.id, (t = { el, video, face, name, marks, stream: null }));
+      const el = h('button.cseat', { type: 'button', onclick: () => tap(p) }, still, video, face, h('span.cname', name, marks));
+      video.muted = true; tiles.set(p.id, (t = { el, video, still, face, name, marks, stream: null, key: '' }));
     }
     if (t.stream !== p.stream) { t.stream = p.stream; t.video.srcObject = p.stream || null; if (p.stream) t.video.play?.().catch(() => {}); }
     const showing = !!(p.stream && p.shown && p.stream.getVideoTracks?.().some((x) => x.readyState === 'live'));
-    t.el.classList.toggle('novid', !showing); t.el.classList.toggle('loud', !!p.loud); t.el.classList.toggle('lead', !!p.host); t.el.classList.toggle('floor', !!p.floor);
+    const pic = !showing && p.shown && p.still; if (pic && t.still.src !== pic) t.still.src = pic; if (t.still.hidden !== !pic) t.still.hidden = !pic;
+    t.el.classList.toggle('novid', !showing); t.el.classList.toggle('pic', !!pic); t.el.classList.toggle('loud', !!p.loud); t.el.classList.toggle('lead', !!p.host); t.el.classList.toggle('floor', !!p.floor);
     t.el.classList.toggle('self', !!p.me); t.el.classList.toggle('scr', showing && p.screen); t.el.classList.toggle('away', !p.here); t.el.classList.toggle('big', big.id === p.id);
-    if (!showing && !t.face.firstChild) t.face.append(avatar(p.a, 54));
+    if (!showing && !t.face.firstChild) t.face.append(avatar(p.a, 54)); const key = [p.me, p.n, p.here, p.audible, !!p.h, p.host].join('|'); if (key === t.key) return t.el; t.key = key;
     t.name.textContent = p.me ? 'You' : p.n;
     fill(t.marks, p.here && !p.audible ? icon('micoff', 15) : null, p.h ? icon('hand', 15) : null, p.host ? icon('crown', 15) : null);
     t.el.setAttribute('aria-label', `${p.me ? 'You' : p.n}${p.host ? ', leads the class' : ''}${p.h ? ', hand up' : ''}`);
@@ -60,8 +66,10 @@ export function lectureBar(room) {
     strip.hidden = !call.live; if (!call.live) return;
     const L = call.seats(), here = L.filter((p) => p.here), scr = here.find((p) => p.screen && !p.me); if (scr && big.auto !== scr.id) big.id = big.auto = scr.id; else if (!scr && big.auto) { if (big.id === big.auto) big.id = null; big.auto = null; } // a shared screen is what everybody wants to see
     if (big.id && !here.some((p) => p.id === big.id)) big.id = null;
-    const show = big.id ? here.filter((p) => p.id === big.id) : here;
-    fill(wall, ...show.map(seat)); wall.classList.toggle('one', show.length === 1); wall.dataset.n = Math.min(show.length, 9);
+    const many = !big.id && here.length > MANY, room4 = matchMedia('(min-width:700px)').matches ? 16 : 9, line = many ? here.slice().sort((a, b) => rank(a) - rank(b)) : here, show = big.id ? here.filter((p) => p.id === big.id) : line.slice(0, many && line.length > room4 ? room4 - 1 : 99), rest = here.length - show.length;
+    const els = show.map(seat); if (many && rest) { moreB.textContent = `+${rest}`; moreB.setAttribute('aria-label', `${rest} more people`); els.push(moreB); } if (els.length !== wall.children.length || els.some((e, i) => e !== wall.children[i])) wall.replaceChildren(...els);
+    wall.classList.toggle('one', show.length === 1); wall.classList.toggle('many', many); wall.dataset.n = Math.min(show.length, 9); hearB.hidden = !call.blocked;
+    call.look(show.filter((p) => p.shown && !p.me).map((p) => p.id), show.length < 3);
     for (const [id, t] of tiles) if (!here.some((p) => p.id === id)) { t.video.srcObject = null; tiles.delete(id); }
     micB.classList.toggle('off', !call.mic); micB.setAttribute('aria-label', call.mic ? 'Turn the microphone off' : 'Turn the microphone on'); fill(micB, icon(call.mic ? 'mic' : 'micoff', 22));
     camB.classList.toggle('off', !call.cam); camB.setAttribute('aria-label', call.cam ? 'Turn the camera off' : 'Turn the camera on'); fill(camB, icon(call.cam ? 'cam' : 'camoff', 22));
@@ -76,13 +84,13 @@ export function lectureBar(room) {
   /** What to switch on before joining. The camera is offered, never forced. */
   function ask() {
     if (!callable()) return toast('This browser cannot make calls. Try Chrome or Safari over https.');
-    let cam = true, mic = true;
-    const camBtn = h('button.btn.go.full', { type: 'button', onclick: () => { cam = !cam; camBtn.classList.toggle('go', cam); fill(camBtn, icon(cam ? 'cam' : 'camoff', 20), cam ? 'Camera on' : 'Camera off'); } }, icon('cam', 20), 'Camera on');
-    const micBtn = h('button.btn.go.full', { type: 'button', style: { 'margin-top': '8px' }, onclick: () => { mic = !mic; micBtn.classList.toggle('go', mic); fill(micBtn, icon(mic ? 'mic' : 'micoff', 20), mic ? 'Microphone on' : 'Microphone off'); } }, icon('mic', 20), 'Microphone on');
-    const n = room.players().length, step = STEPS.find((s) => n <= s.upto) || STEPS[STEPS.length - 1];
-    const s = sheet(h('div', h('h2', 'Join the class'), h('p.muted', { style: { margin: '6px 0 14px' } }, `${step.say}. Your phone sends a copy to each person, so the class gets lighter the fewer cameras are on.`),
+    const n = room.players().length, step = stepFor(n), small = room.isHost || n <= MANY; let cam = small, mic = small; // in a big class people come in to listen, and switch on what they need later
+    const camBtn = h('button.btn.full' + (cam ? '.go' : ''), { type: 'button', onclick: () => { cam = !cam; camBtn.classList.toggle('go', cam); fill(camBtn, icon(cam ? 'cam' : 'camoff', 20), cam ? 'Camera on' : 'Camera off'); say(); } }, icon(cam ? 'cam' : 'camoff', 20), cam ? 'Camera on' : 'Camera off');
+    const micBtn = h('button.btn.full' + (mic ? '.go' : ''), { type: 'button', style: { 'margin-top': '8px' }, onclick: () => { mic = !mic; micBtn.classList.toggle('go', mic); fill(micBtn, icon(mic ? 'mic' : 'micoff', 20), mic ? 'Microphone on' : 'Microphone off'); say(); } }, icon(mic ? 'mic' : 'micoff', 20), mic ? 'Microphone on' : 'Microphone off');
+    const word = h('span'), say = () => { word.textContent = cam || mic ? 'Join' : 'Join and listen'; }; say();
+    const s = sheet(h('div', h('h2', 'Join the class'), h('p.muted', { style: { margin: '6px 0 14px' } }, `${step.say}. ${small ? 'You can switch both on and off at any time.' : 'You can switch both on later.'} Nothing is recorded.`),
       camBtn, micBtn,
-      h('button.btn.go.big.full', { type: 'button', style: { 'margin-top': '16px' }, onclick: async () => { s.close(); if (await call.join({ cam, mic })) { sfx.ok(); toast('You are in the class'); } else toast(call.trouble || 'The call could not start'); } }, icon('call', 20), 'Join')), { label: 'Join the class' });
+      h('button.btn.go.big.full', { type: 'button', style: { 'margin-top': '16px' }, onclick: async () => { s.close(); if (await call.join({ cam, mic })) { sfx.ok(); toast(call.trouble ? `You are in the class and can listen. ${call.trouble}` : 'You are in the class'); } else toast(call.trouble || 'The call could not start'); } }, icon('call', 20), word)), { label: 'Join the class' });
   }
   function hang() { call.leave(); big.id = null; for (const [, t] of tiles) t.video.srcObject = null; tiles.clear(); toast('You left the call'); sfx.tap(); }
 

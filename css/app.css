@@ -142,6 +142,9 @@ body.locked{overflow:hidden}.arena{position:fixed;inset:0;z-index:50;background:
 .cseat.self:not(.scr) video{transform:scaleX(-1)} /* like a mirror, but only for yourself: what you hold up must be readable for the others */
 .cseat.scr video{object-fit:contain;background:#000}.cwall.one .cseat.scr{aspect-ratio:16/10;max-height:52vh}
 .cseat.novid video{display:none}
+.cstill{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cstill[hidden]{display:none}.cseat.scr .cstill{object-fit:contain}.cseat.pic .cface{display:none!important}
+.cwall.many{grid-template-columns:repeat(auto-fill,minmax(68px,1fr))}.cwall.many .cseat{aspect-ratio:1}.cwall.many :is(.lead,.floor,.scr):not(.self):not(.novid),.cwall.many :is(.lead,.floor,.scr).pic:not(.self){grid-column:1/-1;aspect-ratio:4/3;max-height:30vh;width:100%;max-width:calc(30vh*4/3);justify-self:center}
+.cmore{font:800 20px/1 var(--disp);color:#a9d6cf}.chear{align-self:center}
 .cseat .cface{position:absolute;inset:0;display:none;align-items:center;justify-content:center}
 .cseat.novid .cface{display:flex}
 .cseat.away{opacity:.45}

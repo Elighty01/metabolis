@@ -3,7 +3,7 @@
 //   models, pictures, fonts and libraries: the saved copy first, because they are large and rarely change
 // tools/files.mjs writes the stamp. After any change to the course the stamp is new, so browsers start this file again, and tidy()
 // throws away the saved copies that are out of date, and only those. The Me page can keep everything on the device ("all").
-const NAME = 'metabolis-1', STAMP = '0f8f6abdc7', BIG = /\/(assets|fonts|vendor|icons)\//;
+const NAME = 'metabolis-1', STAMP = '54c6d6748e', BIG = /\/(assets|fonts|vendor|icons)\//;
 const CORE = ['./', 'index.html', 'css/app.css', 'js/main.js', 'js/config.js', 'content/index.json', 'fonts/gabarito.woff2', 'fonts/atkinson-normal.woff2', 'assets/img/home.webp'];
 const list = async () => (await (await fetch('offline.json', { cache: 'no-store' })).json()).files;
 const sum = async (r) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await r.arrayBuffer()))].slice(0, 5).map((b) => b.toString(16).padStart(2, '0')).join('');
