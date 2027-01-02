@@ -21,7 +21,7 @@ export function resolveCue(c, at, base) {
   if (c.startsWith('scene:')) { at.cur = split(c.slice(6)); return { scene: at.cur[0], arg: at.cur[1], cue: '' }; } if (c === 'lysosome') c = 'lysosomes';
   if (at.cur !== base && (c.startsWith('step:') || (KNOWN[at.cur[0]] && !KNOWN[at.cur[0]].includes(c)))) at.cur = base; return { scene: at.cur[0], arg: at.cur[1], cue: c };
 }
-export async function lessonView([mod, n]) {
+export async function lessonView([mod, n, part]) {
   const key = `${mod}/${n}`, L = lessonMeta(key); if (!L) throw new Error('No such lesson'); const [doc] = await Promise.all([lesson(key), molecules(), loadSprites()]);
   const flat = store.s.settings.flat || !webgl(), art = h('article.art'), host = h('div.lstage', { 'data-c': L.m.course.color }), bar = h('i'), base = split(doc.meta.stage), marks = [];
   const back3d = h('button.btn.back3d', { type: 'button', hidden: true, onclick: () => { back3d.hidden = true; peek.hidden = true; aside = false; cur = null; follow(true); } }, icon('rotate', 18), 'Back to the lesson'), big = h('button.ib', { type: 'button', 'aria-label': 'Enlarge the model', onclick: () => { const on = host.classList.toggle('tall'); fill(big, icon(on ? 'shrink' : 'expand')); if (on) scrollTo({ top: 0 }); } }, icon('expand'));
@@ -42,7 +42,7 @@ export async function lessonView([mod, n]) {
   }
   const end = h('div.row', { style: { margin: '30px 0 10px' } }), finish = h('button.btn.go.big.full', { type: 'button', onclick: () => { const first = store.lesson(key); sfx.win(); if (!first) toast('Already finished. Good revision.'); paintEnd(); } }, icon('check'), 'Finish this lesson');
   const paintEnd = () => { const nx = L.next; fill(end, ...(store.s.lessons[key] ? [nx ? h('a.btn.go.big.full', { href: nx.m === L.m ? `#l-${nx.m.id}-${nx.n}` : `#quiz-${L.m.id}` }, nx.m === L.m ? `Next: ${nx.title}` : 'Take the module quiz', icon('next')) : h('a.btn.go.big.full', { href: '#me' }, 'See your progress'), h('a.btn', { href: `#m-${mod}` }, 'All lessons in this module')] : [finish])); };
-  paintEnd(); art.append(end, h('div#after'));
+  paintEnd(); const notes = notebox(key); art.append(end, notes.el, h('div#after'));
   import('./tutor.js').then((t) => { if (!dead) art.querySelector('#after').append(t.lessonExtras(L, doc)); });
 
   // ---- stage
@@ -63,9 +63,16 @@ export async function lessonView([mod, n]) {
   async function openMol(id) { const m = (await molecules()).get(id); if (!m) return; sfx.tap(); peek.hidden = false; fill(peek, h('h2', m.n, h('button.ib.plain', { type: 'button', 'aria-label': 'Close', onclick: () => back3d.click() }, icon('close'))), h('p.small', { style: { margin: '0 0 8px' }, html: `<b>${m.f.replace(/(\d+)/g, '<sub>$1</sub>')}</b> &nbsp; ${m.mw} g/mol<br>${chem(m.w)}` }), h('a', { href: `#mol-${id}` }, h('i'), 'Open in the molecule library')); side(() => stage.show('mols', id)); }
   const onMol = (e) => openMol(e.detail); document.addEventListener('open-molecule', onMol);
   const onLab = (e) => { const c = e.detail.cue; if (stage?.act && c && (stage.act.cues?.[c] || (stage.act.focusOn && /^(flow|focus):/.test(c)))) stage.cue(c); }; document.addEventListener('lab', onLab);
-  function speak() { if (reading) { stopReading(); return; } openAll(art); const B = $$('h1,.sum,h2,h3,p,li,h4,figcaption,.st > button', art).filter((e) => !e.closest('.q,.lab-w,.pw,#after,.row,.src,.zone,.art-fig') && !(e.closest('figure') && e.tagName !== 'FIGCAPTION') && e.textContent.trim() && !(e.tagName === 'P' && e.closest('li'))), y = host.getBoundingClientRect().bottom, from = Math.max(0, B.findIndex((e) => e.getBoundingClientRect().bottom > Math.min(y, innerHeight - 80))); reading = true; fill(voice, icon('stop')); voice.setAttribute('aria-label', 'Stop reading'); read(B.slice(from).map((e) => ({ el: e, text: aloud(e) })), () => { reading = false; fill(voice, icon('sound')); voice.setAttribute('aria-label', 'Read aloud'); }); }
-  return { el, title: L.title, tab: 'home', full: true, mount() { store.visit(key); if (!flat) { stage = new Stage(host, { padTop: 60, poster: `assets/img/${mod}.webp` }); if (!marks.length) marks.push({ m: art.firstChild, scene: base[0], arg: base[1], cue: '' }); follow(true); } else follow(); },
-    destroy() { dead = true; stopReading(); removeEventListener('scroll', onScroll); document.removeEventListener('open-molecule', onMol); document.removeEventListener('lab', onLab); stage?.release(); } };
+  function speak() { if (reading) { stopReading(); return; } openAll(art); const B = $$('h1,.sum,h2,h3,p,li,h4,figcaption,.st > button', art).filter((e) => !e.closest('.q,.lab-w,.pw,#after,.notebox,.row,.src,.zone,.art-fig') && !(e.closest('figure') && e.tagName !== 'FIGCAPTION') && e.textContent.trim() && !(e.tagName === 'P' && e.closest('li'))), y = host.getBoundingClientRect().bottom, from = Math.max(0, B.findIndex((e) => e.getBoundingClientRect().bottom > Math.min(y, innerHeight - 80))); reading = true; fill(voice, icon('stop')); voice.setAttribute('aria-label', 'Stop reading'); read(B.slice(from).map((e) => ({ el: e, text: aloud(e) })), () => { reading = false; fill(voice, icon('sound')); voice.setAttribute('aria-label', 'Read aloud'); }); }
+  return { el, title: L.title, tab: 'home', full: true, mount() { store.visit(key); if (!flat) { stage = new Stage(host, { padTop: 60, poster: `assets/img/${mod}.webp` }); if (!marks.length) marks.push({ m: art.firstChild, scene: base[0], arg: base[1], cue: '' }); follow(true); } else follow(); const at = { story: '.tale', worked: '.ex' }[part]; if (at) setTimeout(() => art.querySelector(at)?.scrollIntoView(), 120); },
+    destroy() { dead = true; notes.keep(); stopReading(); removeEventListener('scroll', onScroll); document.removeEventListener('open-molecule', onMol); document.removeEventListener('lab', onLab); stage?.release(); } };
+}
+
+/** The reader's own words about a lesson. They stay on the device and are collected on the Me page. */
+export function notebox(key) {
+  let t = 0; const f = h('textarea.field', { rows: 3, maxLength: 4000, placeholder: 'Write it in your own words', 'aria-label': 'My notes on this lesson' }), said = h('small.muted', { role: 'status' }), size = () => { f.style.height = 'auto'; if (f.scrollHeight) f.style.height = Math.min(420, Math.max(96, f.scrollHeight + 4)) + 'px'; };
+  const keep = () => { clearTimeout(t); t = 0; if (f.value !== (store.s.notes[key] || '')) { store.note(key, f.value); said.textContent = f.value.trim() ? 'Kept on this device' : ''; } }; f.value = store.s.notes[key] || ''; f.addEventListener('input', () => { size(); said.textContent = ''; clearTimeout(t); t = setTimeout(keep, 700); }); f.addEventListener('blur', keep); requestAnimationFrame(size);
+  return { keep, el: h('section.notebox', h('div.row', h('h3.grow', 'My notes'), said), f) };
 }
 
 /** Show every step of the examples and every part of the story, for somebody who listens. */

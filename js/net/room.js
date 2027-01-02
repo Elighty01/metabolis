@@ -2,7 +2,8 @@
 //
 // Every person publishes one small object (their "presence"). Nothing else is ever sent:
 //   n name, a avatar, h hand raised, H "I am the host" (a time), S the room's state (host only), P this player's game state,
-//   o the last few messages, numbered, so that a message is simply a presence change and none is lost between updates.
+//   o the last few messages, numbered, so that a message is simply a presence change and none is lost between updates,
+//   c how this person takes part in the class { t tag of the device, q question, v answer, u how they follow }, d what they draw on the model.
 // That one idea runs over four carriers:
 //   Claude    window.claude room, when the page is open inside Claude and shared with the others
 //   peers     board.js: public relays, and direct lines between browsers where the network allows them, on GitHub Pages and other hosts
@@ -15,11 +16,13 @@ const text = (x, n) => (typeof x === 'string' ? x.replace(/[\u0000-\u001f\u200b-
 const ALPHA = 'ACDEFGHJKLMNPQRTUVWXY3479';
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => ALPHA[b % ALPHA.length]).join('');
 export const cleanCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
-const own = () => ({ n: store.s.name, a: store.s.avatar });
+const own = () => ({ n: store.s.name, a: store.s.avatar }), plain = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
+/** A short mark of this device, so that somebody who was shown out does not simply walk in again. It says nothing about the person. */
+let tag = ''; const myTag = () => { if (tag) return tag; try { tag = localStorage.getItem('metabolis:tag') || ''; } catch { /* then it lasts as long as the page */ } if (!/^[A-Z0-9]{6}$/.test(tag)) { tag = (newCode() + newCode()).slice(0, 6); try { localStorage.setItem('metabolis:tag', tag); } catch { /* as above */ } } return tag; };
 
 class Room {
   constructor(code, wire, { create } = {}) {
-    Object.assign(this, { code, wire, kind: wire.kind, me: wire.me, all: new Map(), mine: { ...own() }, state: { a: 'lobby', n: 0 }, H: 0, seq: (Math.random() * 1e6) | 0, seen: {}, open: true, link: true });
+    Object.assign(this, { code, wire, kind: wire.kind, me: wire.me, all: new Map(), mine: { ...own(), c: { t: myTag() } }, state: { a: 'lobby', n: 0 }, H: 0, seq: (Math.random() * 1e6) | 0, seen: {}, open: true, link: true });
     this.f = { state: new Set(), peers: new Set(), host: new Set(), msg: {} };
     if (wire.kind === 'solo') { this.H = 1; this.ready = Promise.resolve(); return; }
     wire.start((id, p) => this.hear(id, p), (id) => { if (this.all.delete(id)) { this.settle(); this.tell(); } });
@@ -30,7 +33,7 @@ class Room {
   hear(id, p) {
     if (!p || typeof p !== 'object') return; const was = this.all.get(id); this.all.set(id, p);
     const o = Array.isArray(p.o) ? p.o : []; if (!was) this.seen[id] = o.length ? o[o.length - 1][0] : 0; else for (const m of o) if (Array.isArray(m) && m[0] > (this.seen[id] || 0)) { this.seen[id] = m[0]; this.fire(m[1], m[2], id); }
-    this.settle(); if (!was || was.n !== p.n || was.a !== p.a || was.h !== p.h || was.P !== p.P || was.H !== p.H || was.v !== p.v) this.tell();
+    this.settle(); if (!was || was.n !== p.n || was.a !== p.a || was.h !== p.h || was.P !== p.P || was.H !== p.H || was.v !== p.v || was.c !== p.c || was.d !== p.d) this.tell();
   }
   /** Agree on one host: the one who has led the room furthest, then the earliest claim. If the host vanishes the next in line takes over with the last known state. */
   settle() {
@@ -52,7 +55,11 @@ class Room {
   put(patch) { for (const k in patch) patch[k] == null ? delete this.mine[k] : (this.mine[k] = patch[k]); if (this.mine.o && JSON.stringify(this.mine).length > 3800) delete this.mine.o; this.wire.push(this.mine); }
   get isHost() { return this.kind === 'solo' || this.hostId === this.me; }
   /** Everyone here, always in the same order on every device. */
-  players() { const L = [{ id: this.me, me: true, n: store.s.name, a: store.s.avatar, h: this.mine.h || 0, v: +this.mine.v || 0, P: this.live(this.mine.P), host: this.isHost }, ...[...this.all].map(([id, p]) => ({ id, n: text(p.n, 24) || 'Someone', a: +p.a || 0, h: +p.h || 0, v: +p.v || 0, P: this.live(p.P), host: id === this.hostId }))]; return L.sort((a, b) => (a.id < b.id ? -1 : 1)); }
+  players() { const L = [{ id: this.me, me: true, n: store.s.name, a: store.s.avatar, h: this.mine.h || 0, v: +this.mine.v || 0, P: this.live(this.mine.P), c: plain(this.mine.c), d: this.mine.d, host: this.isHost }, ...[...this.all].filter(([id]) => !this.bars(id)).map(([id, p]) => ({ id, n: text(p.n, 24) || 'Someone', a: +p.a || 0, h: +p.h || 0, v: +p.v || 0, P: this.live(p.P), c: plain(p.c), d: p.d, host: id === this.hostId }))]; return L.sort((a, b) => (a.id < b.id ? -1 : 1)); }
+  /** Is this person shown out, or outside a closed door? The state keeps out (tags shown out) and in (tags let in, only while the door is closed). */
+  bars(id) { if (id === this.hostId || this.kind === 'solo') return ''; const t = plain(id === this.me ? this.mine.c : this.all.get(id)?.c).t, { out, in: list } = this.state; return !t ? '' : Array.isArray(out) && out.includes(t) ? 'out' : Array.isArray(list) && !list.includes(t) ? 'shut' : ''; }
+  /** Changes how this person takes part in the class. */
+  join(patch) { const c = { ...plain(this.mine.c), ...patch }; for (const k in c) if (c[k] == null) delete c[k]; this.put({ c }); this.tell(); }
   live(P) { return P && typeof P === 'object' && P.n === this.state.n ? P : {}; }
   player(id) { return this.players().find((p) => p.id === id); }
   setP(P) { this.put({ P: { ...P, n: this.state.n } }); this.tell(); }
@@ -62,7 +69,7 @@ class Room {
   /** What this person is doing in the call, as one small number: 1 in the call, 2 microphone on, 4 camera on. */
   setCall(v) { if ((+this.mine.v || 0) === v) return; this.put({ v: v || null }); this.tell(); }
   pass(id) { if (!this.isHost || !this.all.has(id)) return; this.send('lead', id); }
-  on(t, f) { (this.f.msg[t] ??= new Set()).add(f); return () => this.f.msg[t].delete(f); }
+  on(t, f) { (this.f.msg[t] ??= new Set()).add(f); return () => this.f.msg[t]?.delete(f); }
   onState(f) { this.f.state.add(f); return () => this.f.state.delete(f); }
   onPeers(f) { this.f.peers.add(f); return () => this.f.peers.delete(f); }
   /** Called when this person starts or stops leading. */

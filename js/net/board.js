@@ -13,11 +13,11 @@
 import { schnorr } from '../../vendor/noble/secp256k1.js';
 import { RELAYS, APP_ID } from '../config.js';
 
-const KEYS = ['n', 'a', 'h', 'H', 'S', 'P', 'o', 'v']; // all that a person can publish. Nothing else is read
+const KEYS = ['n', 'a', 'h', 'H', 'S', 'P', 'o', 'v', 'c', 'd']; // all that a person can publish. Nothing else is read
 const KIND = 27417, AHEAD = 240; // relays refuse short-lived notes dated a minute ago but accept the near future, so a slow clock does no harm
 const START = 6, ENOUGH = 4, COPIES = 2; // boards to open at first, boards to keep open, and boards to use for an ordinary note
 const CROWD = 60, LINES = 10; // the most people in a room, and the most others with whom direct lines are tried
-const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+export const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
 
 const enc = new TextEncoder(), dec = new TextDecoder(), hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 const pack = (b) => { let s = ''; for (let i = 0; i < b.length; i += 4096) s += String.fromCharCode(...b.subarray(i, i + 4096)); return btoa(s); };
@@ -123,13 +123,12 @@ export async function boardWire(code) {
 
   // ---- direct lines ---------------------------------------------------------------------------------------------
   // Of two people the one whose name comes first rings, so they never ring each other at the same moment.
-  function hang(p) { clearTimeout(p.ringing); const pc = p.pc; p.pc = p.dc = null; if (!pc) return; pc.onconnectionstatechange = pc.ondatachannel = pc.ontrack = pc.onnegotiationneeded = null; try { pc.close(); } catch { /* it was already closed */ } status(); }
+  function hang(p) { clearTimeout(p.ringing); const pc = p.pc; p.pc = p.dc = null; if (!pc) return; pc.onconnectionstatechange = pc.ondatachannel = pc.ontrack = null; try { pc.close(); } catch { /* it was already closed */ } status(); }
   function lost(p) { hang(p); if (people.get(p.id) !== p) return; plan(true); setTimeout(ring, 4000, p); }
   function line(p, name) {
-    hang(p); const pc = p.pc = new RTCPeerConnection({ iceServers: ICE }); p.name = name;
+    hang(p); const pc = p.pc = new RTCPeerConnection({ iceServers: ICE }); p.name = name; p.place = null; p.begged = 0;
     p.inbound = new MediaStream(); // one lasting stream per person, so a second track never restarts their picture
-    pc.ontrack = (e) => { if (p.pc !== pc) return; try { p.inbound.addTrack(e.track); } catch { /* already on it */ } e.track.addEventListener('ended', () => { try { p.inbound.removeTrack(e.track); } catch { /* already off */ } heard?.(p.id, p.inbound); }); heard?.(p.id, p.inbound, e.track); };
-    pc.onnegotiationneeded = () => { if (p.pc === pc) reoffer(p); };
+    pc.ontrack = (e) => { if (p.pc !== pc) return; for (const old of p.inbound.getTracks()) if (old.kind === e.track.kind && old !== e.track) p.inbound.removeTrack(old); /* one picture and one voice per person */ try { p.inbound.addTrack(e.track); } catch { /* already on it */ } e.track.addEventListener('ended', () => { try { p.inbound.removeTrack(e.track); } catch { /* already off */ } heard?.(p.id, p.inbound); }); heard?.(p.id, p.inbound, e.track); };
     pc.onconnectionstatechange = () => { const s = pc.connectionState; if (p.pc !== pc) return; if (s === 'failed' || s === 'closed') lost(p); else if (s === 'disconnected') setTimeout(() => { if (p.pc === pc && pc.connectionState !== 'connected') lost(p); }, 5000); }; return pc;
   }
   function hook(p, pc, dc) {
@@ -139,7 +138,7 @@ export async function boardWire(code) {
   const found = (pc) => new Promise((ok) => { const t = setTimeout(ok, 2500), see = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); ok(); } }; pc.addEventListener('icegatheringstatechange', see); see(); });
   async function ring(p) {
     if (closed || !window.RTCPeerConnection || me > p.id || p.pc || people.get(p.id) !== p || p.tries >= 3) return;
-    if (people.size > LINES && !dear?.(p.id)) return; p.tries++;
+    if (people.size > LINES && !dear?.(p.id)) return; p.tries++; p.rang = Date.now();
     try {
       const name = Math.random().toString(36).slice(2, 10), pc = line(p, name); hook(p, pc, pc.createDataChannel('m'));
       p.ringing = setTimeout(() => { if (p.pc !== pc || live(p)) return; hang(p); setTimeout(ring, 12000 * p.tries, p); }, 14000);
@@ -157,24 +156,33 @@ export async function boardWire(code) {
   // ---- voice and pictures ---------------------------------------------------------------------------------------
   // Media rides the lines that are already open, so there is no server in the middle. That also means every listener
   // costs the speaker one more copy of everything, which is why the room thins itself out as it fills: see call.js.
+  // As soon as either side has something to send, the line gets one place for a voice and one for a picture, in both directions. After that
+  // nothing has to be agreed again: a track is put in its place or taken out. (A track that is removed and added again may need a new place,
+  // and only the person who rang can make one. So a voice could get lost when both sides had stopped sending and began again.)
   // Only the person who rang ever offers. The other one asks for an offer instead, so two offers can never cross.
+  const places = (pc) => { const o = {}; for (const t of pc.getTransceivers()) if (t.direction !== 'stopped') o[t.receiver.track.kind] ??= t; return o; };
   async function dress(p) {
-    const pc = p.pc; if (!pc || pc.signalingState === 'closed') return;
+    const pc = p.pc; if (!pc || pc.signalingState === 'closed') return; let ask = false;
     const want = (out?.stream && (!out.to || out.to(p.id)) ? out.stream.getTracks() : []).filter((t) => t.readyState === 'live' && !out.hold?.(t.kind, p.id));
-    for (const s of pc.getSenders()) if (s.track && !want.includes(s.track)) { try { pc.removeTrack(s); } catch { /* the line is on its way out */ } }
-    for (const t of want) if (!pc.getSenders().some((s) => s.track === t)) { try { pc.addTrack(t, out.stream); } catch { /* the line is on its way out */ } }
-    for (const s of pc.getSenders()) { const w = s.track && out?.size?.(s.track.kind); if (!w) continue;
+    for (const k of ['audio', 'video']) {
+      const s = p.place?.[k]?.sender, t = want.find((x) => x.kind === k) || null; if (!s) { ask ||= !!t; continue; }
+      if (s.track !== t) { try { await s.replaceTrack(t); } catch { /* the line is on its way out */ } }
+      const w = t && out?.size?.(k); if (!w || s.track !== t) continue;
       try { const pr = s.getParameters(); pr.encodings = pr.encodings?.length ? pr.encodings : [{}]; const e = pr.encodings[0];
-        if (e.maxBitrate === w.rate && e.scaleResolutionDownBy === (w.scale || 1)) continue;
-        e.maxBitrate = w.rate; if (s.track.kind === 'video') e.scaleResolutionDownBy = w.scale || 1; await s.setParameters(pr); } catch { /* some browsers refuse; the picture is merely larger */ } }
+        if (e.maxBitrate === w.rate && (k === 'audio' || e.scaleResolutionDownBy === (w.scale || 1))) continue;
+        e.maxBitrate = w.rate; if (k === 'video') e.scaleResolutionDownBy = w.scale || 1; await s.setParameters(pr); } catch { /* some browsers refuse; the picture is merely larger */ }
+    }
+    if (ask) reoffer(p);
   }
   async function reoffer(p) {
     const pc = p.pc; if (closed || !pc || !live(p)) return;
+    if (me > p.id) { if (Date.now() - (p.begged || 0) < 3000) return; p.begged = Date.now(); tell(p, { beg: 1 }); return; }
     if (pc.signalingState !== 'stable' || p.offering) { p.redo = true; return; }
-    if (me > p.id) { tell(p, { beg: 1 }); return; }
     p.offering = true;
-    try { await pc.setLocalDescription(); await found(pc); if (p.pc === pc && live(p)) { p.redo = false; tell(p, { c: p.name, mo: pc.localDescription.sdp }); } }
-    catch { /* if the line itself is broken the state watcher rebuilds it */ }
+    try {
+      const has = places(pc); for (const k of ['audio', 'video']) if (!has[k]) pc.addTransceiver(k, { direction: 'sendrecv' });
+      p.place = places(pc); await dress(p); await pc.setLocalDescription(); await found(pc); if (p.pc === pc && live(p)) { p.redo = false; tell(p, { c: p.name, mo: pc.localDescription.sdp }); }
+    } catch { /* if the line itself is broken the state watcher rebuilds it */ }
     p.offering = false; if (p.redo && p.pc === pc) { p.redo = false; setTimeout(() => reoffer(p), 90); }
   }
   async function remedia(p, m) {
@@ -182,7 +190,7 @@ export async function boardWire(code) {
     try {
       if (m.ma) { if (pc.signalingState === 'have-local-offer') { await pc.setRemoteDescription({ type: 'answer', sdp: m.ma }); if (p.redo) { p.redo = false; reoffer(p); } } return; }
       if (me < p.id) return; // we are the one who offers here, so an offer from them is a crossed line: let ours stand
-      await pc.setRemoteDescription({ type: 'offer', sdp: m.mo }); await dress(p); await pc.setLocalDescription(); await found(pc);
+      await pc.setRemoteDescription({ type: 'offer', sdp: m.mo }); p.place = places(pc); for (const k in p.place) p.place[k].direction = 'sendrecv'; await dress(p); await pc.setLocalDescription(); await found(pc);
       if (p.pc === pc && live(p)) { p.redo = false; tell(p, { c: p.name, ma: pc.localDescription.sdp }); }
     } catch { /* leave the line be: it carries the room's state whatever happens to the pictures */ }
   }
@@ -218,7 +226,8 @@ export async function boardWire(code) {
       // Tracks can land before anyone is listening: whoever starts late is told at once about what is already there.
       on(a, b) { heard = a; went = b; if (a) for (const [id, p] of people) if (p.inbound?.getTracks().length) a(id, p.inbound); },
       /** Even in a full room, keep a direct line to these people: the teacher, and whoever has the floor. */
-      keep(fn) { dear = fn; for (const p of people.values()) if (!p.pc) { p.tries = 0; ring(p); } },
+      // Who is new among them gets three tries. Where a network never lets a line through, one more try a minute is enough.
+      keep(fn) { dear = fn; const now = Date.now(); for (const p of people.values()) { const d = !!fn?.(p.id), fresh = d && !p.dear; p.dear = d; if (!d || p.pc) continue; if (fresh) p.tries = 0; else if (p.tries >= 3 && now - (p.rang || 0) > 60000) p.tries = 2; if (fresh || p.tries < 3 && now - (p.rang || 0) > 15000) ring(p); } },
       /** How much has actually arrived and left on each line. The honest answer to "why can nobody hear me?". */
       async flow() { const o = {}; for (const [id, p] of people) { if (!p.pc) { o[id] = null; continue; } const r = { heard: 0, seen: 0, said: 0, shown: 0 };
         try { (await p.pc.getStats()).forEach((x) => { const a = x.kind === 'audio'; if (x.type === 'inbound-rtp') r[a ? 'heard' : 'seen'] += x.bytesReceived || 0; else if (x.type === 'outbound-rtp') r[a ? 'said' : 'shown'] += x.bytesSent || 0; }); } catch { /* the line went */ }

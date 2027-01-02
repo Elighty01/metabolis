@@ -1,5 +1,6 @@
 // Read aloud. A Claude voice when the page runs in Claude, otherwise the voice built into the browser.
 import { cap } from './caps.js';
+import { store } from './store.js';
 let cur = null;
 export const stopReading = () => { cur?.stop(); cur = null; };
 /** blocks: [{el, text}]. Calls onend(finished). */
@@ -18,6 +19,6 @@ export async function read(blocks, onend) {
   if (!('speechSynthesis' in window)) return done(false);
   speechSynthesis.cancel(); let i = 0;
   cur = { stop() { speechSynthesis.cancel(); done(false); } };
-  const next = () => { if (!live) return; if (i >= blocks.length) return done(true); follow(i); const u = new SpeechSynthesisUtterance(blocks[i++].text); u.lang = 'en-GB'; u.rate = .98; u.onend = next; u.onerror = () => done(false); speechSynthesis.speak(u); };
+  const next = () => { if (!live) return; if (i >= blocks.length) return done(true); follow(i); const u = new SpeechSynthesisUtterance(blocks[i++].text); u.lang = 'en-GB'; u.rate = .98 * (store.s.settings.rate || 1); u.onend = next; u.onerror = () => done(false); speechSynthesis.speak(u); };
   next();
 }
